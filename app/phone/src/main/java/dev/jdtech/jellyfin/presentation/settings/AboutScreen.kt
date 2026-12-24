@@ -1,6 +1,7 @@
 package dev.jdtech.jellyfin.presentation.settings
 
 import android.widget.Toast
+import androidx.annotation.DrawableRes
 import androidx.compose.foundation.Image
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
@@ -55,8 +56,6 @@ import dev.jdtech.jellyfin.settings.R as SettingsR
 @Composable
 @OptIn(ExperimentalMaterial3Api::class)
 fun AboutScreen(navigateBack: () -> Unit) {
-    val context = LocalContext.current
-    val uriHandler = LocalUriHandler.current
     val density = LocalDensity.current
     val layoutDirection = LocalLayoutDirection.current
 
@@ -127,52 +126,30 @@ fun AboutScreen(navigateBack: () -> Unit) {
                             Spacer(Modifier.height(MaterialTheme.spacings.medium))
                             HorizontalDivider()
                             Spacer(Modifier.height(MaterialTheme.spacings.medium))
+                            LinkButton(
+                                icon = CoreR.drawable.ic_github,
+                                url = "https://github.com/raditya3/findroid-delta",
+                            )
+                            Spacer(Modifier.height(MaterialTheme.spacings.medium))
+                            HorizontalDivider()
+                            Spacer(Modifier.height(MaterialTheme.spacings.medium))
+                            Text(
+                                text = stringResource(CoreR.string.app_credit),
+                                style = MaterialTheme.typography.bodyMedium,
+                            )
+                            Spacer(Modifier.height(MaterialTheme.spacings.small))
                             Row(
                                 horizontalArrangement =
                                     Arrangement.spacedBy(MaterialTheme.spacings.small)
                             ) {
-                                FilledTonalIconButton(
-                                    onClick = {
-                                        try {
-                                            uriHandler.openUri(
-                                                "https://github.com/jarnedemeulemeester/findroid"
-                                            )
-                                        } catch (e: IllegalArgumentException) {
-                                            Toast.makeText(
-                                                    context,
-                                                    e.localizedMessage,
-                                                    Toast.LENGTH_SHORT,
-                                                )
-                                                .show()
-                                        }
-                                    }
-                                ) {
-                                    Icon(
-                                        painter = painterResource(CoreR.drawable.ic_github),
-                                        contentDescription = null,
-                                    )
-                                }
-                                FilledTonalIconButton(
-                                    onClick = {
-                                        try {
-                                            uriHandler.openUri(
-                                                "https://ko-fi.com/jarnedemeulemeester"
-                                            )
-                                        } catch (e: IllegalArgumentException) {
-                                            Toast.makeText(
-                                                    context,
-                                                    e.localizedMessage,
-                                                    Toast.LENGTH_SHORT,
-                                                )
-                                                .show()
-                                        }
-                                    }
-                                ) {
-                                    Icon(
-                                        painter = painterResource(CoreR.drawable.ic_coffee),
-                                        contentDescription = null,
-                                    )
-                                }
+                                LinkButton(
+                                    icon = CoreR.drawable.ic_github,
+                                    url = "https://github.com/jarnedemeulemeester/findroid",
+                                )
+                                LinkButton(
+                                    icon = CoreR.drawable.ic_coffee,
+                                    url = "https://ko-fi.com/jarnedemeulemeester",
+                                )
                             }
                             Spacer(Modifier.height(MaterialTheme.spacings.small))
                         }
@@ -180,6 +157,24 @@ fun AboutScreen(navigateBack: () -> Unit) {
                 }
             },
         )
+    }
+}
+
+@Composable
+private fun LinkButton(@DrawableRes icon: Int, url: String) {
+    val context = LocalContext.current
+    val uriHandler = LocalUriHandler.current
+
+    FilledTonalIconButton(
+        onClick = {
+            try {
+                uriHandler.openUri(url)
+            } catch (e: IllegalArgumentException) {
+                Toast.makeText(context, e.localizedMessage, Toast.LENGTH_SHORT).show()
+            }
+        }
+    ) {
+        Icon(painter = painterResource(icon), contentDescription = null)
     }
 }
 

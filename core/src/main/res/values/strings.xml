@@ -1,6 +1,7 @@
 <resources>
-    <string name="app_name" translatable="false">Findroid</string>
+    <string name="app_name" translatable="false">Deltafin</string>
     <string name="app_description">Third-party native Jellyfin app</string>
+    <string name="app_credit">Based on Findroid by Jarne Demeulemeester</string>
     <string name="jellyfin_banner">Jellyfin banner</string>
     <string name="remove">Remove</string>
     <string name="cancel">Cancel</string>
@@ -94,7 +95,7 @@
     <string name="delete_download">Delete download</string>
     <string name="delete_download_message">Are you sure you want to delete this download from you device?</string>
     <string name="stop_download">Stop download</string>
-    <string name="privacy_policy_notice">By using Findroid you agree with the <a href='https://raw.githubusercontent.com/jarnedemeulemeester/findroid/main/PRIVACY'>Privacy Policy</a> which states that we do not collect any data</string>
+    <string name="privacy_policy_notice">By using Deltafin you agree with the <a href='https://raw.githubusercontent.com/raditya3/findroid-delta/main/PRIVACY'>Privacy Policy</a> which states that we do not collect any data</string>
     <string name="live_tv">Live TV</string>
     <string name="play">Play</string>
     <string name="watch_trailer">Watch trailer</string>
@@ -117,9 +118,9 @@
     <string name="download_wait_charger">Waiting for a charger</string>
     <string name="download_wait_retry">Continues automatically</string>
     <string name="download_stopped">Download stopped</string>
-    <string name="download_stopped_wifi">Open Findroid when you have Wi-Fi</string>
-    <string name="download_stopped_network">Open Findroid when you\'re online</string>
-    <string name="download_stopped_battery">Low battery. Open Findroid when charging</string>
+    <string name="download_stopped_wifi">Open Deltafin when you have Wi-Fi</string>
+    <string name="download_stopped_network">Open Deltafin when you\'re online</string>
+    <string name="download_stopped_battery">Low battery. Open Deltafin when charging</string>
     <string name="download_finished">Download finished</string>
     <string name="download_start_now">Start now</string>
     <string name="download_downloading">Downloading…</string>

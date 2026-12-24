@@ -53,7 +53,7 @@ jobs:
       - name: Rename apk files
         working-directory: ./app/phone/build/outputs/apk/libre/release/
         run: |
-          rename -- 'phone' 'findroid' *.apk
+          rename -- 'phone' 'deltafin' *.apk
           rename -- '-release' '' *.apk
 
       - name: Create release
@@ -61,7 +61,7 @@ jobs:
         with:
           draft: true
           files: |
-            ./app/phone/build/outputs/apk/libre/release/findroid-${{ github.ref_name }}-libre-arm64-v8a.apk
-            ./app/phone/build/outputs/apk/libre/release/findroid-${{ github.ref_name }}-libre-armeabi-v7a.apk
-            ./app/phone/build/outputs/apk/libre/release/findroid-${{ github.ref_name }}-libre-x86_64.apk
-            ./app/phone/build/outputs/apk/libre/release/findroid-${{ github.ref_name }}-libre-x86.apk
+            ./app/phone/build/outputs/apk/libre/release/deltafin-${{ github.ref_name }}-libre-arm64-v8a.apk
+            ./app/phone/build/outputs/apk/libre/release/deltafin-${{ github.ref_name }}-libre-armeabi-v7a.apk
+            ./app/phone/build/outputs/apk/libre/release/deltafin-${{ github.ref_name }}-libre-x86_64.apk
+            ./app/phone/build/outputs/apk/libre/release/deltafin-${{ github.ref_name }}-libre-x86.apk

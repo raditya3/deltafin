@@ -26,7 +26,7 @@ android {
     buildToolsVersion = Versions.BUILD_TOOLS
 
     defaultConfig {
-        applicationId = "dev.jdtech.jellyfin"
+        applicationId = "io.github.raditya3.deltafin"
         minSdk = Versions.MIN_SDK
         targetSdk = Versions.TARGET_SDK
 
