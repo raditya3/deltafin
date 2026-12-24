@@ -1,3 +1,5 @@
+import java.util.Properties
+
 plugins {
     alias(libs.plugins.android.application)
     alias(libs.plugins.kotlin.compose.compiler)
@@ -8,6 +10,15 @@ plugins {
     alias(libs.plugins.aboutlibraries)
     alias(libs.plugins.aboutlibraries.android)
 }
+
+// Optional, the path is set with signing.properties in local.properties
+val signingProperties =
+    rootProject
+        .file("local.properties")
+        .takeIf { it.isFile }
+        ?.let { file -> Properties().apply { file.inputStream().use(::load) } }
+        ?.getProperty("signing.properties")
+        ?.let { path -> Properties().apply { rootProject.file(path).inputStream().use(::load) } }
 
 android {
     namespace = "dev.jdtech.jellyfin"
@@ -25,9 +36,21 @@ android {
         testInstrumentationRunner = "dev.jdtech.jellyfin.HiltTestRunner"
     }
 
+    signingConfigs {
+        if (signingProperties != null) {
+            register("release") {
+                storeFile = rootProject.file(signingProperties.getProperty("storeFile"))
+                storePassword = signingProperties.getProperty("storePassword")
+                keyAlias = signingProperties.getProperty("keyAlias")
+                keyPassword = signingProperties.getProperty("keyPassword")
+            }
+        }
+    }
+
     buildTypes {
         named("debug") { applicationIdSuffix = ".debug" }
         named("release") {
+            signingConfig = signingConfigs.findByName("release")
             isMinifyEnabled = true
             isShrinkResources = true
             proguardFiles(
