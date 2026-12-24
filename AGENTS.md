@@ -11,7 +11,7 @@ Deltafin is a fork of [Findroid](https://github.com/jarnedemeulemeester/findroid
 ## Commands
 
 - Build: `./gradlew assembleDebug`
-- Test: `./gradlew :core:testLibreDebugUnitTest :player:local:testDebugUnitTest`
+- Test: `./gradlew testLibreDebugUnitTest testDebugUnitTest`
 - Format: `./gradlew ktfmtFormat`, checked by `./gradlew ktfmtCheck`
 - JDK 17 is required
 
@@ -24,9 +24,13 @@ These checks have to pass before `main` is released automatically, see `.github/
 - `core`: Dependency injection, downloads and background work.
 - `data`: Jellyfin API, repositories and the Room database.
 - `player/core`, `player/local`: ExoPlayer and mpv.
+- `testing`: Test database, pretend Jellyfin server and test data. Never part of the app.
 
 ## Conventions
 
 - Settings use the keys in `AppPreferences`.
 - Dependencies are declared in `gradle/libs.versions.toml`, app and SDK versions in `buildSrc/src/main/kotlin/Versions.kt`.
+- All flows and their tests are listed in `docs/flows.md`. A new or changed flow needs its row and its tests.
+- `docs/security.md` lists what has to stay safe, such as tokens that never appear in addresses, logs or backups.
+- Classes get what they need in the constructor. Put an interface in front of Android services, so that tests can replace them.
 - A change of the database needs a higher version, a migration and the exported schema in `data/schemas`.

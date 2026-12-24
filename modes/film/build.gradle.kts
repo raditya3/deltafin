@@ -17,6 +17,13 @@ android {
         named("release") { isMinifyEnabled = false }
         register("staging") { initWith(getByName("release")) }
     }
+
+    testOptions {
+        unitTests {
+            isIncludeAndroidResources = true
+            isReturnDefaultValues = true
+        }
+    }
 }
 
 dependencies {
@@ -37,4 +44,5 @@ dependencies {
     ksp(libs.hilt.compiler)
     implementation(libs.jellyfin.core)
     implementation(libs.kotlinx.coroutines.android)
+    testImplementation(projects.testing)
 }

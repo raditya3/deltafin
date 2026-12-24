@@ -26,7 +26,12 @@ android {
 
     buildFeatures { compose = true }
 
-    testOptions { unitTests.isReturnDefaultValues = true }
+    testOptions {
+        unitTests {
+            isIncludeAndroidResources = true
+            isReturnDefaultValues = true
+        }
+    }
 }
 
 dependencies {
@@ -53,6 +58,6 @@ dependencies {
     implementation(libs.timber)
     implementation(libs.slf4j.api)
     implementation(libs.slf4j.android)
-    testImplementation(libs.junit)
-    testImplementation(libs.okhttp.mockwebserver)
+    testImplementation(projects.testing)
+    testImplementation(libs.androidx.work.testing)
 }

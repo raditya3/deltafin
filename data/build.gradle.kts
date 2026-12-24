@@ -28,6 +28,13 @@ android {
     }
 
     buildFeatures { buildConfig = true }
+
+    testOptions {
+        unitTests {
+            isIncludeAndroidResources = true
+            isReturnDefaultValues = true
+        }
+    }
 }
 
 room3 { schemaDirectory("$projectDir/schemas") }
@@ -41,4 +48,5 @@ dependencies {
     implementation(libs.kotlinx.coroutines.android)
     implementation(libs.kotlinx.serialization.json)
     implementation(libs.timber)
+    testImplementation(projects.testing)
 }

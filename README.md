@@ -68,6 +68,11 @@ The release build is signed with a key from these [repository secrets](https://d
 | `SIGNING_KEY_ALIAS`         | Name of the key                      |
 | `SIGNING_KEY_PASSWORD`      | Password of the key                  |
 
+## Development
+- [All flows of the app and their tests](docs/flows.md)
+- [Security](docs/security.md)
+- [Guidelines](AGENTS.md)
+
 ## Credits
 Deltafin is based on [Findroid](https://github.com/jarnedemeulemeester/findroid), created by [Jarne Demeulemeester](https://github.com/jarnedemeulemeester) and its [contributors](https://github.com/jarnedemeulemeester/findroid/graphs/contributors). The translations are made by the Findroid community.
 

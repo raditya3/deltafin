@@ -21,6 +21,13 @@ android {
     }
 
     buildFeatures { buildConfig = true }
+
+    testOptions {
+        unitTests {
+            isIncludeAndroidResources = true
+            isReturnDefaultValues = true
+        }
+    }
 }
 
 dependencies {
@@ -37,5 +44,5 @@ dependencies {
     implementation(libs.kotlinx.coroutines.android)
     implementation(libs.libmpv)
     implementation(libs.timber)
-    testImplementation(libs.junit)
+    testImplementation(projects.testing)
 }

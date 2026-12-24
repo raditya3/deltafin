@@ -1,0 +1,98 @@
+# Flows
+
+Everything a user can do with Deltafin, and the tests that check it. Run all of them with
+`./gradlew testLibreDebugUnitTest testDebugUnitTest`.
+
+The tests use the real code, a real database and a pretend Jellyfin server (module `testing`), so
+they need no device or network. What they can't cover is listed under
+[Checked by hand](#checked-by-hand).
+
+If you change a flow, change its row and its tests as well.
+
+## Start and login
+
+| Flow | What happens | Tests |
+|---|---|---|
+| Open the app | Goes to the setup, the login or the home screen, depending on what is stored | `MainViewModelTest` |
+| Restore a backup on a new phone | Only settings are restored, so the app starts with the setup | `MainViewModelTest` |
+| Local network permission | Asked once where Android needs it. Can be skipped, dismissing asks again next time | `SetupViewModelsTest` |
+| Find servers in the network | Lists servers that answer | `SetupViewModelsTest` |
+| Add a server | Connects and stores it once. Explains when the version is too old (needs 12.0) or nothing answers | `SetupRepositoryTest`, `SetupViewModelsTest` |
+| Log in with a password | Stores the user and token. A wrong password stores nothing | `SetupRepositoryTest`, `SetupViewModelsTest` |
+| Log in with Quick Connect | Shows a code, and waits until it is confirmed on another device | `SetupViewModelsTest` |
+| Switch or remove users, servers and addresses | Uses the matching address and token. Removing a server removes its users | `SetupRepositoryTest`, `SetupViewModelsTest` |
+| Update the app | Keeps servers, users and downloads of older versions | `DatabaseMigrationTest` |
+
+## Browse
+
+| Flow | What happens | Tests |
+|---|---|---|
+| Home screen | Shows suggestions, continue watching, next up and libraries, as chosen in the settings | `FilmViewModelsTest` |
+| Libraries | Lists items, and remembers the sorting | `FilmViewModelsTest` |
+| Collections, favorites, downloads | Grouped by movies, shows and episodes | `FilmViewModelsTest` |
+| Movie, show, season, episode, person | Shows the details | `FilmViewModelsTest`, `JellyfinRepositoryTest` |
+| Search | Finds items, and ignores an empty text | `FilmViewModelsTest`, `JellyfinRepositoryTest` |
+| Mark as played or favorite | Sent to the server right away, or kept for later when it can't be reached | `FilmViewModelsTest`, `JellyfinRepositoryTest` |
+| Server can't be reached | Shows an error with a retry button. Downloaded items are opened from the device | `FilmViewModelsTest`, `JellyfinRepositoryTest` |
+
+## Download (phone only)
+
+| Flow | What happens | Tests |
+|---|---|---|
+| Start a download | Stores the item, then gets the video, subtitles, images, segments and preview images | `DownloadFlowTest`, `DownloaderViewModelTest` |
+| Follow the progress | The button shows the progress, and why a download waits | `DownloaderViewModelTest`, `DownloadWaitReasonTest` |
+| Connection is lost | Continues at the same byte, never from the beginning | `ResumableFileDownloaderTest`, `DownloadFlowTest` |
+| App is closed or killed | The remaining downloads are scheduled again. The file is checked against the last safe position | `DownloadSchedulerTest`, `ResumableFileDownloaderTest` |
+| File changes on the server | Starts over instead of mixing two versions | `ResumableFileDownloaderTest`, `MediaIndexDownloaderTest` |
+| Pause, resume, cancel, retry | Stops writing first. Cancelling removes all files | `DownloadFlowTest`, `DownloadGateTest`, `DownloadQueueTest` |
+| Several downloads | One after another. A server that can't be reached doesn't block the others | `DownloadQueueTest` |
+| Battery is low | Waits for the charger or the chosen level. "Start now" skips this once | `BatteryRuleTest`, `DownloadFlowTest`, `DownloadSchedulerTest`, `DownloadWorkerTest` |
+| Wi-Fi, mobile data, roaming | Follows the settings | `DownloadSchedulerTest`, `DownloadWaitReasonTest` |
+| Downloads have stopped | A notification opens the app, which continues them | `DownloadSchedulerTest` |
+| Storage is full | Doesn't start, or stops with an error and keeps some space free | `DownloadFlowTest`, `ResumableFileDownloaderTest` |
+| Server refuses the file, or the login has expired | Shows an error, and can be retried | `DownloadFlowTest`, `ResumableFileDownloaderTest` |
+| Delete a download | Removes the files, and the show with its last episode | `DownloadFlowTest`, `DownloaderViewModelTest` |
+| Files are left over | Removed when no download needs them. Other files are never touched | `DownloadCleanerTest`, `DownloadFlowTest` |
+| Malicious server | Ids that would leave the download directory are rejected | `DownloadStorageTest`, `DownloadFlowTest` |
+
+## Play
+
+| Flow | What happens | Tests |
+|---|---|---|
+| Play an item | Prefers a complete download, then the server, then a partial download. Continues at the last position | `PlaylistManagerTest` |
+| Play a show or season | Starts with the next or first episode, then goes on with the following ones | `PlaylistManagerTest` |
+| Play while downloading | Uses the bytes on the device, and only gets the missing ones from the server | `LocalFirstDataSourceTest`, `LocalFirstReaderTest` |
+| Seek in a partial download | Works offline within the downloaded part, because the index is downloaded first | `MediaIndexTest`, `MediaIndexDownloaderTest`, `LocalFirstReaderTest` |
+| Reach the missing part offline | Reports that it isn't downloaded yet | `LocalFirstDataSourceTest` |
+| Label "From download" or "From server" | Follows where the bytes come from. The text itself is checked by hand | `LocalFirstReaderTest`, `LocalFirstDataSourceTest` |
+| Preview images while seeking | Loaded from the device when they are downloaded | `JellyfinRepositoryTest` |
+| Stop playback | Stores the position. Counts as watched near the end | `JellyfinRepositoryTest` |
+
+## Offline
+
+| Flow | What happens | Tests |
+|---|---|---|
+| Offline mode | Lists and searches the downloads, and finds the next episode | `JellyfinRepositoryTest` |
+| Watch without a connection | The position is kept, and sent once when the server is back | `JellyfinRepositoryTest`, `SyncWorkerTest` |
+
+## Settings
+
+| Flow | What happens | Tests |
+|---|---|---|
+| Change a setting | Stored, and settings that depend on it are enabled | `SettingsTest` |
+| Edit the mpv configuration | Stored in the files of the app | `SettingsTest` |
+
+## Checked by hand
+
+These have no automated test. Check the ones that a change touches on a device or an emulator:
+
+- The layout of all screens on the phone and the TV, and the navigation between them
+- Decoding and showing video, audio and subtitles, with ExoPlayer and with mpv
+- Gestures, picture-in-picture, rotation, chapters, and the skip button in the player
+- The text of the label "From download" or "From server"
+- When Android really starts, stops or freezes the background download. The tests check what the app
+  asks for, not what the device does. Samsung phones can freeze apps earlier than others
+- Tapping the notifications
+- Moving the settings to a new phone with an Android backup
+- The TV app as a whole. It shares the view models and the player with the phone app
+- Things that Findroid doesn't support offline: favorites, persons, and the list of a whole library
