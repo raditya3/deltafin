@@ -15,12 +15,21 @@ import kotlinx.coroutines.flow.callbackFlow
 import kotlinx.coroutines.flow.conflate
 import kotlinx.coroutines.flow.distinctUntilChanged
 
+interface BatteryMonitor {
+    /** Emits the current status right away. */
+    val status: Flow<BatteryStatus>
+
+    fun getStatus(): BatteryStatus
+}
+
 @Singleton
-class BatteryMonitor @Inject constructor(@param:ApplicationContext private val context: Context) {
+class AndroidBatteryMonitor
+@Inject
+constructor(@param:ApplicationContext private val context: Context) : BatteryMonitor {
     private val filter = IntentFilter(Intent.ACTION_BATTERY_CHANGED)
 
-    /** Emits the current status right away, because the broadcast is sticky. */
-    val status: Flow<BatteryStatus> = callbackFlow {
+    // The broadcast is sticky, so there is always a current status
+    override val status: Flow<BatteryStatus> = callbackFlow {
         val receiver =
             object : BroadcastReceiver() {
                 override fun onReceive(context: Context, intent: Intent) {
@@ -38,7 +47,7 @@ class BatteryMonitor @Inject constructor(@param:ApplicationContext private val c
         .conflate()
         .distinctUntilChanged()
 
-    fun getStatus(): BatteryStatus {
+    override fun getStatus(): BatteryStatus {
         val intent =
             ContextCompat.registerReceiver(
                 context,

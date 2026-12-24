@@ -7,7 +7,6 @@ import androidx.work.WorkInfo
 import androidx.work.WorkerParameters
 import dagger.assisted.Assisted
 import dagger.assisted.AssistedInject
-import dev.jdtech.jellyfin.download.BatteryMonitor
 import dev.jdtech.jellyfin.download.DownloadQueue
 import dev.jdtech.jellyfin.download.DownloadRunner
 import dev.jdtech.jellyfin.download.DownloadScheduler
@@ -27,7 +26,6 @@ constructor(
     @Assisted params: WorkerParameters,
     private val runner: DownloadRunner,
     private val scheduler: DownloadScheduler,
-    private val batteryMonitor: BatteryMonitor,
 ) : CoroutineWorker(context, params) {
     override suspend fun doWork(): Result =
         try {
@@ -48,12 +46,8 @@ constructor(
                 ?: DownloadQueue.Outcome.OUT_OF_TIME
 
         return when (outcome) {
-            DownloadQueue.Outcome.FINISHED -> {
-                scheduler.resetIgnoreBattery()
-                Result.success()
-            }
+            DownloadQueue.Outcome.FINISHED -> Result.success()
             DownloadQueue.Outcome.LOW_BATTERY -> {
-                scheduler.waitForBattery(batteryMonitor.getStatus())
                 scheduler.showStopped()
                 Result.success()
             }

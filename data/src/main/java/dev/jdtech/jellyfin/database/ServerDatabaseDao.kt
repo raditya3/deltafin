@@ -116,9 +116,6 @@ interface ServerDatabaseDao {
     @Query("SELECT * FROM sources WHERE itemId = :itemId")
     suspend fun getSources(itemId: UUID): List<FindroidSourceDto>
 
-    @Query("SELECT * FROM sources WHERE downloadId = :downloadId")
-    suspend fun getSourceByDownloadId(downloadId: Long): FindroidSourceDto?
-
     @Query("UPDATE sources SET path = :path WHERE id = :id")
     suspend fun setSourcePath(id: String, path: String)
 
@@ -136,12 +133,6 @@ interface ServerDatabaseDao {
 
     @Query("SELECT * FROM mediastreams WHERE sourceId = :sourceId")
     suspend fun getMediaStreamsBySourceId(sourceId: String): List<FindroidMediaStreamDto>
-
-    @Query("SELECT * FROM mediastreams WHERE downloadId = :downloadId")
-    suspend fun getMediaStreamByDownloadId(downloadId: Long): FindroidMediaStreamDto?
-
-    @Query("UPDATE mediastreams SET downloadId = :downloadId WHERE id = :id")
-    suspend fun setMediaStreamDownloadId(id: UUID, downloadId: Long)
 
     @Query("UPDATE mediastreams SET path = :path WHERE id = :id")
     suspend fun setMediaStreamPath(id: UUID, path: String)

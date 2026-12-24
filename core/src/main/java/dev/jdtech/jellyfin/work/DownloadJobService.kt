@@ -5,7 +5,6 @@ import android.app.job.JobService
 import android.os.Build
 import androidx.annotation.RequiresApi
 import dagger.hilt.android.AndroidEntryPoint
-import dev.jdtech.jellyfin.download.BatteryMonitor
 import dev.jdtech.jellyfin.download.DownloadNotifications
 import dev.jdtech.jellyfin.download.DownloadQueue
 import dev.jdtech.jellyfin.download.DownloadRunner
@@ -24,7 +23,6 @@ import kotlinx.coroutines.launch
 class DownloadJobService : JobService() {
     @Inject lateinit var runner: DownloadRunner
     @Inject lateinit var scheduler: DownloadScheduler
-    @Inject lateinit var batteryMonitor: BatteryMonitor
     @Inject lateinit var notifications: DownloadNotifications
 
     // Not cancelled in onDestroy, a stopped download still has to save its position
@@ -64,14 +62,9 @@ class DownloadJobService : JobService() {
         var isContinuation = false
         while (true) {
             when (runner.run(isContinuation)) {
-                DownloadQueue.Outcome.FINISHED -> {
-                    scheduler.resetIgnoreBattery()
-                    return false
-                }
-                DownloadQueue.Outcome.LOW_BATTERY -> {
-                    scheduler.waitForBattery(batteryMonitor.getStatus())
-                    return false
-                }
+                // With a low battery the scheduler starts a new job later
+                DownloadQueue.Outcome.FINISHED,
+                DownloadQueue.Outcome.LOW_BATTERY -> return false
                 DownloadQueue.Outcome.INTERRUPTED_WITH_PROGRESS -> {
                     delay(DownloadRunner.RETRY_DELAY_MILLIS)
                     isContinuation = true

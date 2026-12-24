@@ -21,8 +21,6 @@ import java.util.concurrent.TimeUnit
 import java.util.concurrent.atomic.AtomicInteger
 import javax.inject.Inject
 import javax.inject.Singleton
-import kotlinx.coroutines.flow.MutableStateFlow
-import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.flow.combine
 import kotlinx.coroutines.flow.distinctUntilChanged
 import kotlinx.coroutines.runBlocking
@@ -47,6 +45,7 @@ constructor(
     private val jobScheduler: DownloadJobScheduler,
     private val database: ServerDatabaseDao,
     private val appPreferences: AppPreferences,
+    private val conditions: DownloadConditions,
     private val gate: DownloadGate,
     private val batteryMonitor: BatteryMonitor,
     private val networkMonitor: NetworkMonitor,
@@ -55,41 +54,11 @@ constructor(
 ) {
     // Has to be a property, SharedPreferences only keeps a weak reference
     private val preferencesListener = SharedPreferences.OnSharedPreferenceChangeListener { _, key ->
-        if (key in observedPreferences) {
-            ignoreBattery = false
+        if (key in conditions.preferenceNames) {
+            conditions.resetIgnoreBattery()
             if (hasUnfinishedDownloads()) start()
         }
     }
-
-    private val observedPreferences =
-        setOf(
-            appPreferences.downloadOverMobileData.backendName,
-            appPreferences.downloadWhenRoaming.backendName,
-            appPreferences.downloadOnBattery.backendName,
-            appPreferences.downloadMinBatteryLevel.backendName,
-        )
-
-    val requiredNetworkType
-        get() =
-            when {
-                !appPreferences.getValue(appPreferences.downloadOverMobileData) ->
-                    NetworkType.UNMETERED
-                !appPreferences.getValue(appPreferences.downloadWhenRoaming) ->
-                    NetworkType.NOT_ROAMING
-                else -> NetworkType.CONNECTED
-            }
-
-    // Not persisted on purpose, that could drain the battery long after the user has asked for it
-    @Volatile private var ignoreBattery = false
-
-    val batteryRule
-        get() =
-            if (ignoreBattery) BatteryRule(allowOnBattery = true, minLevel = 0)
-            else
-                BatteryRule(
-                    allowOnBattery = appPreferences.getValue(appPreferences.downloadOnBattery),
-                    minLevel = appPreferences.getValue(appPreferences.downloadMinBatteryLevel),
-                )
 
     /** More than one when switching between activities. */
     private val visibleActivities = AtomicInteger()
@@ -98,9 +67,6 @@ constructor(
 
     val isJobScheduled
         get() = jobScheduler.isScheduled
-
-    private val _isWaitingForBattery = MutableStateFlow(false)
-    val isWaitingForBattery = _isWaitingForBattery.asStateFlow()
 
     /** Has to be called when the process is created, so before any worker is running. */
     fun onAppStart() {
@@ -141,13 +107,14 @@ constructor(
 
     private suspend fun startWhenPossible() {
         combine(batteryMonitor.status, networkMonitor.status) { battery, network ->
-                batteryRule.canStart(battery) to network.meets(requiredNetworkType)
+                conditions.batteryRule.canStart(battery) to
+                    network.meets(conditions.requiredNetworkType)
             }
             .distinctUntilChanged()
             .collect { (hasPower, hasNetwork) ->
                 if (!hasUnfinishedDownloads()) return@collect
                 if (!hasPower) {
-                    if (!gate.isRunning) _isWaitingForBattery.value = true
+                    if (!gate.isRunning) conditions.setWaitingForBattery(true)
                 } else if (hasNetwork && !gate.isRunning) {
                     start()
                 } else if (!isJobScheduled) {
@@ -166,8 +133,9 @@ constructor(
         if (isAppVisible || !hasUnfinishedDownloads()) return
         notifications.showStopped(
             when {
-                isWaitingForBattery.value -> CoreR.string.download_stopped_battery
-                requiredNetworkType == NetworkType.UNMETERED -> CoreR.string.download_stopped_wifi
+                conditions.isWaitingForBattery.value -> CoreR.string.download_stopped_battery
+                conditions.requiredNetworkType == NetworkType.UNMETERED ->
+                    CoreR.string.download_stopped_wifi
                 else -> CoreR.string.download_stopped_network
             },
         )
@@ -175,7 +143,7 @@ constructor(
 
     /** Processes the queue as soon as possible, skipping the remaining time of a back-off. */
     fun start() {
-        _isWaitingForBattery.value = false
+        conditions.setWaitingForBattery(false)
         if (!startJob()) enqueueDownloads(ExistingWorkPolicy.REPLACE)
     }
 
@@ -185,16 +153,10 @@ constructor(
         return true
     }
 
-    /**
-     * Ignores the battery level until everything is downloaded or [resetIgnoreBattery] is called.
-     */
+    /** Ignores the battery level until everything is downloaded. */
     fun startNow() {
-        ignoreBattery = true
+        conditions.ignoreBattery()
         start()
-    }
-
-    fun resetIgnoreBattery() {
-        ignoreBattery = false
     }
 
     fun onCharging() {
@@ -209,8 +171,8 @@ constructor(
 
     /** Has to be called from the worker or the job. */
     fun waitForBattery(status: BatteryStatus) {
-        _isWaitingForBattery.value = true
-        if (batteryRule.allowOnBattery) {
+        conditions.setWaitingForBattery(true)
+        if (conditions.batteryRule.allowOnBattery) {
             enqueueDownloads(ExistingWorkPolicy.APPEND_OR_REPLACE, BATTERY_CHECK_DELAY_MILLIS)
         }
 
@@ -232,7 +194,7 @@ constructor(
     }
 
     fun stopWaitingForBattery() {
-        _isWaitingForBattery.value = false
+        conditions.setWaitingForBattery(false)
         workManager.cancelUniqueWork(CHARGING_WORK_NAME)
     }
 
@@ -249,7 +211,10 @@ constructor(
             OneTimeWorkRequestBuilder<DownloadWorker>()
                 .setConstraints(
                     Constraints.Builder()
-                        .setRequiredNetworkRequest(createNetworkRequest(), requiredNetworkType)
+                        .setRequiredNetworkRequest(
+                            createNetworkRequest(),
+                            conditions.requiredNetworkType,
+                        )
                         .build(),
                 )
                 .setInputData(workDataOf(DownloadWorker.KEY_IS_CONTINUATION to isContinuation))
@@ -273,7 +238,7 @@ constructor(
             .addCapability(NetworkCapabilities.NET_CAPABILITY_INTERNET)
             .removeCapability(NetworkCapabilities.NET_CAPABILITY_NOT_VPN)
             .apply {
-                when (requiredNetworkType) {
+                when (conditions.requiredNetworkType) {
                     NetworkType.UNMETERED ->
                         addCapability(NetworkCapabilities.NET_CAPABILITY_NOT_METERED)
                     NetworkType.NOT_ROAMING ->

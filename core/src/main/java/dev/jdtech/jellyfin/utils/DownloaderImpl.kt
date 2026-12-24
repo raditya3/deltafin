@@ -2,19 +2,21 @@ package dev.jdtech.jellyfin.utils
 
 import android.app.DownloadManager
 import android.content.Context
-import android.os.Environment
-import android.os.StatFs
 import android.text.format.Formatter
+import dagger.hilt.android.qualifiers.ApplicationContext
 import dev.jdtech.jellyfin.core.R as CoreR
 import dev.jdtech.jellyfin.database.ServerDatabaseDao
+import dev.jdtech.jellyfin.download.DownloadConditions
 import dev.jdtech.jellyfin.download.DownloadGate
 import dev.jdtech.jellyfin.download.DownloadNotifications
 import dev.jdtech.jellyfin.download.DownloadScheduler
+import dev.jdtech.jellyfin.download.DownloadStorage
 import dev.jdtech.jellyfin.download.DownloadWaitReason
 import dev.jdtech.jellyfin.download.MediaIndexDownloader
 import dev.jdtech.jellyfin.download.NetworkMonitor
 import dev.jdtech.jellyfin.download.NetworkStatus
 import dev.jdtech.jellyfin.download.RESERVED_STORAGE_BYTES
+import dev.jdtech.jellyfin.download.isSafeName
 import dev.jdtech.jellyfin.download.messageRes
 import dev.jdtech.jellyfin.models.DownloadDto
 import dev.jdtech.jellyfin.models.DownloadState
@@ -37,33 +39,34 @@ import dev.jdtech.jellyfin.models.toPlaceholderShowDto
 import dev.jdtech.jellyfin.repository.JellyfinRepository
 import dev.jdtech.jellyfin.settings.domain.AppPreferences
 import java.io.File
+import javax.inject.Inject
+import javax.inject.Singleton
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.ExperimentalCoroutinesApi
 import kotlinx.coroutines.NonCancellable
-import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.combine
 import kotlinx.coroutines.flow.distinctUntilChanged
-import kotlinx.coroutines.flow.emitAll
-import kotlinx.coroutines.flow.flow
 import kotlinx.coroutines.flow.flowOn
 import kotlinx.coroutines.flow.transformLatest
 import kotlinx.coroutines.withContext
 import timber.log.Timber
 
-class DownloaderImpl(
-    private val context: Context,
+@Singleton
+class DownloaderImpl
+@Inject
+constructor(
+    @param:ApplicationContext private val context: Context,
     private val database: ServerDatabaseDao,
     private val jellyfinRepository: JellyfinRepository,
     private val appPreferences: AppPreferences,
+    private val storage: DownloadStorage,
     private val scheduler: DownloadScheduler,
+    private val conditions: DownloadConditions,
     private val gate: DownloadGate,
     private val networkMonitor: NetworkMonitor,
     private val notifications: DownloadNotifications,
 ) : Downloader {
-    /** Only used for downloads which were started by older versions of the app. */
-    private val downloadManager = context.getSystemService(DownloadManager::class.java)
-
     // Only stores what is already known, everything that needs a connection is done by the worker.
     // That way it does not matter if the connection is lost or if the user leaves the screen.
     override suspend fun downloadItem(
@@ -119,31 +122,25 @@ class DownloaderImpl(
         }
 
         val source = item.sources.first { it.id == sourceId }
-        val storageLocation = context.getExternalFilesDirs(null).getOrNull(storageIndex)
-        if (
-            storageLocation == null ||
-                Environment.getExternalStorageState(storageLocation) != Environment.MEDIA_MOUNTED
-        ) {
-            return UiText.StringResource(CoreR.string.storage_unavailable)
-        }
-        val stats = StatFs(storageLocation.path)
+        if (!isSafeName(sourceId)) return UiText.StringResource(CoreR.string.unknown_error)
+        val volume =
+            storage.getVolume(storageIndex)
+                ?: return UiText.StringResource(CoreR.string.storage_unavailable)
+        val availableBytes = storage.getAvailableBytes(volume)
         val neededBytes = source.size + RESERVED_STORAGE_BYTES
-        if (stats.availableBytes < neededBytes) {
+        if (availableBytes < neededBytes) {
             return UiText.StringResource(
                 CoreR.string.not_enough_storage,
                 Formatter.formatFileSize(context, neededBytes),
-                Formatter.formatFileSize(context, stats.availableBytes),
+                Formatter.formatFileSize(context, availableBytes),
             )
         }
-
-        removeLegacyDownload(sourceId)
 
         val serverId =
             appPreferences.getValue(appPreferences.currentServer)
                 ?: return UiText.StringResource(CoreR.string.unknown_error)
         val userId = jellyfinRepository.getUserId()
-        val path =
-            File(storageLocation, "downloads/${item.id}.${source.id}$PARTIAL_DOWNLOAD_SUFFIX").path
+        val path = storage.partialVideoFile(volume, item.id, sourceId).path
 
         when (item) {
             is FindroidMovie -> database.insertMovie(item.toFindroidMovieDto(serverId))
@@ -187,20 +184,6 @@ class DownloaderImpl(
         return null
     }
 
-    /** A failed download of an older version of the app has to start over. */
-    private suspend fun removeLegacyDownload(sourceId: String) {
-        val source = database.getSource(sourceId) ?: return
-        if (!source.path.endsWith(PARTIAL_DOWNLOAD_SUFFIX)) return
-        for (mediaStream in database.getMediaStreamsBySourceId(sourceId)) {
-            mediaStream.downloadId?.let { downloadManager.remove(it) }
-            File(mediaStream.path).delete()
-        }
-        database.deleteMediaStreamsBySourceId(sourceId)
-        source.downloadId?.let { downloadManager.remove(it) }
-        File(source.path).delete()
-        MediaIndexDownloader.delete(indexFileOf(source.path))
-    }
-
     override suspend fun cancelDownload(item: FindroidItem, sourceId: String) {
         val source =
             withContext(Dispatchers.IO) { database.getSource(sourceId)?.toFindroidSource(database) }
@@ -218,9 +201,6 @@ class DownloaderImpl(
 
         // The download could have been finished since the source was loaded
         val path = database.getSource(source.id)?.path ?: source.path
-        if (source.downloadId != null && path.endsWith(PARTIAL_DOWNLOAD_SUFFIX)) {
-            downloadManager.remove(source.downloadId!!)
-        }
 
         when (item) {
             is FindroidMovie -> {
@@ -232,14 +212,12 @@ class DownloaderImpl(
                 if (remainingEpisodes.isEmpty()) {
                     database.deleteSeason(item.seasonId)
                     database.deleteUserData(item.seasonId)
-                    File(context.filesDir, "trickplay/${item.seasonId}").deleteRecursively()
-                    File(context.filesDir, "images/${item.seasonId}").deleteRecursively()
+                    storage.deleteItemFiles(item.seasonId)
                     val remainingSeasons = database.getSeasonsByShowId(item.seriesId)
                     if (remainingSeasons.isEmpty()) {
                         database.deleteShow(item.seriesId)
                         database.deleteUserData(item.seriesId)
-                        File(context.filesDir, "trickplay/${item.seriesId}").deleteRecursively()
-                        File(context.filesDir, "images/${item.seriesId}").deleteRecursively()
+                        storage.deleteItemFiles(item.seriesId)
                     }
                 }
             }
@@ -257,8 +235,7 @@ class DownloaderImpl(
 
         database.deleteUserData(item.id)
 
-        File(context.filesDir, "trickplay/${item.id}").deleteRecursively()
-        File(context.filesDir, "images/${item.id}").deleteRecursively()
+        storage.deleteItemFiles(item.id)
     }
 
     @OptIn(ExperimentalCoroutinesApi::class)
@@ -266,7 +243,7 @@ class DownloaderImpl(
         combine(
                 database.observeVideoDownload(sourceId),
                 networkMonitor.status,
-                scheduler.isWaitingForBattery,
+                conditions.isWaitingForBattery,
             ) { download, network, isBatteryLow ->
                 download?.toDownloadProgress(network, isBatteryLow)
             }
@@ -281,8 +258,6 @@ class DownloaderImpl(
                     source == null -> emit(DownloadProgress())
                     !source.path.endsWith(PARTIAL_DOWNLOAD_SUFFIX) ->
                         emit(DownloadProgress(DownloadManager.STATUS_SUCCESSFUL, 1f))
-                    source.downloadId != null ->
-                        emitAll(observeLegacyDownload(sourceId, source.downloadId!!))
                     else -> emit(DownloadProgress(DownloadManager.STATUS_FAILED))
                 }
             }
@@ -294,7 +269,7 @@ class DownloaderImpl(
         isBatteryLow: Boolean,
     ): DownloadProgress {
         val waitReason =
-            DownloadWaitReason.of(state, network, scheduler.requiredNetworkType, isBatteryLow)
+            DownloadWaitReason.of(state, network, conditions.requiredNetworkType, isBatteryLow)
         return DownloadProgress(
             waitText = waitReason?.toUiText(),
             canStartNow = waitReason == DownloadWaitReason.BATTERY,
@@ -321,7 +296,7 @@ class DownloaderImpl(
             DownloadWaitReason.NETWORK -> UiText.StringResource(CoreR.string.download_wait_network)
             DownloadWaitReason.WIFI -> UiText.StringResource(CoreR.string.download_wait_wifi)
             DownloadWaitReason.BATTERY -> {
-                val rule = scheduler.batteryRule
+                val rule = conditions.batteryRule
                 if (rule.allowOnBattery) {
                     UiText.StringResource(CoreR.string.download_wait_battery, rule.minLevel)
                 } else {
@@ -330,45 +305,4 @@ class DownloaderImpl(
             }
             DownloadWaitReason.RETRY -> UiText.StringResource(CoreR.string.download_wait_retry)
         }
-
-    private fun observeLegacyDownload(sourceId: String, downloadId: Long) = flow {
-        while (true) {
-            val path = database.getSource(sourceId)?.path
-            if (path == null) {
-                emit(DownloadProgress())
-                return@flow
-            }
-            if (!path.endsWith(PARTIAL_DOWNLOAD_SUFFIX)) {
-                emit(DownloadProgress(DownloadManager.STATUS_SUCCESSFUL, 1f))
-                return@flow
-            }
-            emit(getLegacyProgress(downloadId))
-            delay(1000L)
-        }
-    }
-
-    private fun getLegacyProgress(downloadId: Long): DownloadProgress {
-        val query = DownloadManager.Query().setFilterById(downloadId)
-        downloadManager.query(query).use { cursor ->
-            if (!cursor.moveToFirst()) return DownloadProgress(DownloadManager.STATUS_FAILED)
-            val status = cursor.getInt(cursor.getColumnIndexOrThrow(DownloadManager.COLUMN_STATUS))
-            val totalBytes =
-                cursor.getLong(
-                    cursor.getColumnIndexOrThrow(DownloadManager.COLUMN_TOTAL_SIZE_BYTES),
-                )
-            val downloadedBytes =
-                cursor.getLong(
-                    cursor.getColumnIndexOrThrow(DownloadManager.COLUMN_BYTES_DOWNLOADED_SO_FAR),
-                )
-            return DownloadProgress(
-                // The file still has to be renamed by the DownloadReceiver
-                status =
-                    if (status == DownloadManager.STATUS_SUCCESSFUL) DownloadManager.STATUS_RUNNING
-                    else status,
-                progress =
-                    if (totalBytes > 0) downloadedBytes.toDouble().div(totalBytes).toFloat()
-                    else 0f,
-            )
-        }
-    }
 }

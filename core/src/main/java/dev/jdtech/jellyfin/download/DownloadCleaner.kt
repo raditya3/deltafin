@@ -1,7 +1,5 @@
 package dev.jdtech.jellyfin.download
 
-import android.content.Context
-import dagger.hilt.android.qualifiers.ApplicationContext
 import dev.jdtech.jellyfin.database.ServerDatabaseDao
 import dev.jdtech.jellyfin.models.PARTIAL_DOWNLOAD_SUFFIX
 import java.io.File
@@ -24,8 +22,8 @@ import timber.log.Timber
 class DownloadCleaner
 @Inject
 constructor(
-    @param:ApplicationContext private val context: Context,
     private val database: ServerDatabaseDao,
+    private val storage: DownloadStorage,
 ) {
     private val scope = CoroutineScope(SupervisorJob() + Dispatchers.IO)
     @Volatile private var job: Job? = null
@@ -47,9 +45,7 @@ constructor(
     }
 
     private fun clean() {
-        val videoDirectories =
-            context.getExternalFilesDirs(null).filterNotNull().map { File(it, "downloads") }
-        for (directory in videoDirectories) {
+        for (directory in storage.videoDirectories) {
             deleteUnknownVideoFiles(directory) { itemId, sourceId ->
                 val source = runBlocking { database.getSource(sourceId) }
                 // It could have been downloaded again to another storage
@@ -58,8 +54,8 @@ constructor(
                     isItemStored(itemId)
             }
         }
-        for (name in listOf("images", "trickplay")) {
-            deleteUnknownItemFiles(File(context.filesDir, name), ::isItemStored)
+        for (root in storage.itemRoots) {
+            deleteUnknownItemFiles(root, ::isItemStored)
         }
     }
 

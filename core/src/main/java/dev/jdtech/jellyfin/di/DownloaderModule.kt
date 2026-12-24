@@ -1,45 +1,26 @@
 package dev.jdtech.jellyfin.di
 
-import android.app.Application
+import dagger.Binds
 import dagger.Module
-import dagger.Provides
 import dagger.hilt.InstallIn
 import dagger.hilt.components.SingletonComponent
-import dev.jdtech.jellyfin.database.ServerDatabaseDao
-import dev.jdtech.jellyfin.download.DownloadGate
-import dev.jdtech.jellyfin.download.DownloadNotifications
-import dev.jdtech.jellyfin.download.DownloadScheduler
+import dev.jdtech.jellyfin.download.AndroidBatteryMonitor
+import dev.jdtech.jellyfin.download.AndroidNetworkMonitor
+import dev.jdtech.jellyfin.download.BatteryMonitor
+import dev.jdtech.jellyfin.download.DownloadPartProcessor
+import dev.jdtech.jellyfin.download.JellyfinPartProcessor
 import dev.jdtech.jellyfin.download.NetworkMonitor
-import dev.jdtech.jellyfin.repository.JellyfinRepository
-import dev.jdtech.jellyfin.settings.domain.AppPreferences
 import dev.jdtech.jellyfin.utils.Downloader
 import dev.jdtech.jellyfin.utils.DownloaderImpl
-import javax.inject.Singleton
 
 @Module
 @InstallIn(SingletonComponent::class)
-object DownloaderModule {
-    @Singleton
-    @Provides
-    fun provideDownloader(
-        application: Application,
-        serverDatabase: ServerDatabaseDao,
-        jellyfinRepository: JellyfinRepository,
-        appPreferences: AppPreferences,
-        scheduler: DownloadScheduler,
-        gate: DownloadGate,
-        networkMonitor: NetworkMonitor,
-        notifications: DownloadNotifications,
-    ): Downloader {
-        return DownloaderImpl(
-            application,
-            serverDatabase,
-            jellyfinRepository,
-            appPreferences,
-            scheduler,
-            gate,
-            networkMonitor,
-            notifications,
-        )
-    }
+interface DownloaderModule {
+    @Binds fun bindDownloader(downloader: DownloaderImpl): Downloader
+
+    @Binds fun bindPartProcessor(processor: JellyfinPartProcessor): DownloadPartProcessor
+
+    @Binds fun bindBatteryMonitor(batteryMonitor: AndroidBatteryMonitor): BatteryMonitor
+
+    @Binds fun bindNetworkMonitor(networkMonitor: AndroidNetworkMonitor): NetworkMonitor
 }

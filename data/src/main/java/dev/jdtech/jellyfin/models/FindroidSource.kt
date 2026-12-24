@@ -14,7 +14,6 @@ data class FindroidSource(
     val path: String,
     val size: Long,
     val mediaStreams: List<FindroidMediaStream>,
-    val downloadId: Long? = null,
     /** The size of the complete video, 0 when nothing of it can be played yet. */
     val partialDownloadSize: Long = 0,
 ) {
@@ -82,7 +81,6 @@ suspend fun FindroidSourceDto.toFindroidSource(
         size = File(path).length(),
         mediaStreams =
             serverDatabaseDao.getMediaStreamsBySourceId(id).map { it.toFindroidMediaStream() },
-        downloadId = downloadId,
         partialDownloadSize = download?.takeIf { it.downloadedBytes > 0 }?.totalBytes ?: 0,
     )
 }

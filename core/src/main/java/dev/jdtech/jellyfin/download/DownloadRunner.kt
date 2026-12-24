@@ -19,6 +19,7 @@ constructor(
     private val gate: DownloadGate,
     private val queue: DownloadQueue,
     private val scheduler: DownloadScheduler,
+    private val conditions: DownloadConditions,
     private val cleaner: DownloadCleaner,
     private val batteryMonitor: BatteryMonitor,
     private val notifications: DownloadNotifications,
@@ -26,7 +27,7 @@ constructor(
     /** @param isContinuation if the battery was already good enough to start. */
     suspend fun run(isContinuation: Boolean): DownloadQueue.Outcome =
         try {
-            gate.withQueue { processWhileAllowed(isContinuation) }
+            gate.withQueue { processWhileAllowed(isContinuation) }.also(::onOutcome)
         } catch (e: CancellationException) {
             throw e
         } catch (e: Exception) {
@@ -37,7 +38,7 @@ constructor(
 
     private suspend fun processWhileAllowed(isContinuation: Boolean): DownloadQueue.Outcome {
         val status = batteryMonitor.getStatus()
-        val rule = scheduler.batteryRule
+        val rule = conditions.batteryRule
         val isAllowed = if (isContinuation) rule.canContinue(status) else rule.canStart(status)
         if (!isAllowed) return DownloadQueue.Outcome.LOW_BATTERY
 
@@ -49,14 +50,25 @@ constructor(
             merge(
                     flow { emit(queue.process()) },
                     batteryMonitor.status
-                        .onEach { if (it.isCharging) scheduler.resetIgnoreBattery() }
-                        .filterNot { scheduler.batteryRule.canContinue(it) }
+                        .onEach { if (it.isCharging) conditions.resetIgnoreBattery() }
+                        .filterNot { conditions.batteryRule.canContinue(it) }
                         .map { DownloadQueue.Outcome.LOW_BATTERY },
                 )
                 .first()
-                .also { if (it == DownloadQueue.Outcome.FINISHED) notifications.cancelStopped() }
         } finally {
             notifications.cancelProgress()
+        }
+    }
+
+    private fun onOutcome(outcome: DownloadQueue.Outcome) {
+        when (outcome) {
+            DownloadQueue.Outcome.FINISHED -> {
+                notifications.cancelStopped()
+                conditions.resetIgnoreBattery()
+            }
+            DownloadQueue.Outcome.LOW_BATTERY ->
+                scheduler.waitForBattery(batteryMonitor.getStatus())
+            else -> Unit
         }
     }
 

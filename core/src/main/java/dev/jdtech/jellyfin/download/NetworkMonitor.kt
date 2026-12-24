@@ -28,11 +28,18 @@ data class NetworkStatus(
             }
 }
 
+interface NetworkMonitor {
+    /** Emits the current status right away. */
+    val status: Flow<NetworkStatus>
+}
+
 @Singleton
-class NetworkMonitor @Inject constructor(@param:ApplicationContext private val context: Context) {
+class AndroidNetworkMonitor
+@Inject
+constructor(@param:ApplicationContext private val context: Context) : NetworkMonitor {
     private val connectivityManager = context.getSystemService(ConnectivityManager::class.java)
 
-    val status: Flow<NetworkStatus> = callbackFlow {
+    override val status: Flow<NetworkStatus> = callbackFlow {
         val callback =
             object : ConnectivityManager.NetworkCallback() {
                 override fun onCapabilitiesChanged(
