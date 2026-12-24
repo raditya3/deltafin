@@ -10,6 +10,7 @@ import dev.jdtech.jellyfin.database.ServerDatabaseDao
 import dev.jdtech.jellyfin.repository.JellyfinRepository
 import dev.jdtech.jellyfin.repository.JellyfinRepositoryImpl
 import dev.jdtech.jellyfin.repository.JellyfinRepositoryOfflineImpl
+import dev.jdtech.jellyfin.repository.LocalFallback
 import dev.jdtech.jellyfin.settings.domain.AppPreferences
 import javax.inject.Singleton
 
@@ -58,4 +59,10 @@ object RepositoryModule {
             false -> jellyfinRepositoryImpl
         }
     }
+
+    @Provides
+    fun provideLocalFallback(
+        jellyfinRepository: JellyfinRepository,
+        jellyfinRepositoryOfflineImpl: JellyfinRepositoryOfflineImpl,
+    ): LocalFallback = LocalFallback(jellyfinRepository, jellyfinRepositoryOfflineImpl)
 }

@@ -17,6 +17,7 @@ import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedCard
 import androidx.compose.material3.ProgressIndicatorDefaults
 import androidx.compose.material3.Text
+import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.getValue
@@ -34,7 +35,14 @@ import dev.jdtech.jellyfin.presentation.theme.spacings
 import kotlin.math.roundToInt
 
 @Composable
-fun DownloaderCard(state: DownloaderState, onCancelClick: () -> Unit, onRetryClick: () -> Unit) {
+fun DownloaderCard(
+    state: DownloaderState,
+    onCancelClick: () -> Unit,
+    onRetryClick: () -> Unit,
+    onStartNowClick: () -> Unit,
+    onPauseClick: () -> Unit,
+    onResumeClick: () -> Unit,
+) {
     val animatedProgress by
         animateFloatAsState(
             targetValue = state.progress,
@@ -43,7 +51,7 @@ fun DownloaderCard(state: DownloaderState, onCancelClick: () -> Unit, onRetryCli
 
     val textColor =
         when (state.status) {
-            DownloadManager.STATUS_PAUSED -> Color.Yellow
+            DownloadManager.STATUS_PAUSED -> MaterialTheme.colorScheme.onSurfaceVariant
             DownloadManager.STATUS_FAILED -> MaterialTheme.colorScheme.error
             else -> MaterialTheme.colorScheme.onSurface
         }
@@ -51,14 +59,18 @@ fun DownloaderCard(state: DownloaderState, onCancelClick: () -> Unit, onRetryCli
     val statusText =
         when (state.status) {
             DownloadManager.STATUS_PENDING -> stringResource(CoreR.string.download_pending)
-            DownloadManager.STATUS_PAUSED -> stringResource(CoreR.string.download_paused)
+            DownloadManager.STATUS_PAUSED ->
+                stringResource(
+                    if (state.waitText != null) CoreR.string.download_waiting
+                    else CoreR.string.download_paused
+                )
             DownloadManager.STATUS_FAILED -> stringResource(CoreR.string.download_failed)
             else -> stringResource(CoreR.string.download_downloading)
         }
 
     val progressIndicatorColor =
         when (state.status) {
-            DownloadManager.STATUS_PAUSED -> Color.Yellow
+            DownloadManager.STATUS_PAUSED -> MaterialTheme.colorScheme.outline
             DownloadManager.STATUS_SUCCESSFUL -> Color.Green
             DownloadManager.STATUS_FAILED -> MaterialTheme.colorScheme.error
             else -> ProgressIndicatorDefaults.linearColor
@@ -113,15 +125,45 @@ fun DownloaderCard(state: DownloaderState, onCancelClick: () -> Unit, onRetryCli
                         style = MaterialTheme.typography.bodyMedium,
                     )
                 }
+                state.waitText?.let { waitText ->
+                    Text(
+                        text = waitText.asString(),
+                        color = MaterialTheme.colorScheme.onSurfaceVariant,
+                        style = MaterialTheme.typography.bodyMedium,
+                    )
+                }
+                if (state.canStartNow) {
+                    TextButton(onClick = onStartNowClick) {
+                        Text(text = stringResource(CoreR.string.download_start_now))
+                    }
+                }
             }
             CompositionLocalProvider(LocalMinimumInteractiveComponentSize provides 0.dp) {
                 when (state.status) {
                     DownloadManager.STATUS_PENDING,
+                    DownloadManager.STATUS_PAUSED,
                     DownloadManager.STATUS_RUNNING -> {
+                        if (state.canPause) {
+                            FilledTonalIconButton(onClick = onPauseClick) {
+                                Icon(
+                                    painter = painterResource(CoreR.drawable.ic_pause),
+                                    contentDescription = stringResource(CoreR.string.download_pause),
+                                )
+                            }
+                        }
+                        if (state.canResume) {
+                            FilledTonalIconButton(onClick = onResumeClick) {
+                                Icon(
+                                    painter = painterResource(CoreR.drawable.ic_play),
+                                    contentDescription =
+                                        stringResource(CoreR.string.download_resume),
+                                )
+                            }
+                        }
                         FilledTonalIconButton(onClick = onCancelClick) {
                             Icon(
                                 painter = painterResource(CoreR.drawable.ic_x),
-                                contentDescription = null,
+                                contentDescription = stringResource(CoreR.string.download_cancel),
                             )
                         }
                     }
@@ -129,6 +171,12 @@ fun DownloaderCard(state: DownloaderState, onCancelClick: () -> Unit, onRetryCli
                         FilledTonalIconButton(onClick = onRetryClick) {
                             Icon(
                                 painter = painterResource(CoreR.drawable.ic_rotate_ccw),
+                                contentDescription = null,
+                            )
+                        }
+                        FilledTonalIconButton(onClick = onCancelClick) {
+                            Icon(
+                                painter = painterResource(CoreR.drawable.ic_x),
                                 contentDescription = null,
                             )
                         }
@@ -147,6 +195,9 @@ private fun DownloaderCardPendingPreview() {
             state = DownloaderState(status = DownloadManager.STATUS_PENDING),
             onCancelClick = {},
             onRetryClick = {},
+            onStartNowClick = {},
+            onPauseClick = {},
+            onResumeClick = {},
         )
     }
 }
@@ -159,6 +210,31 @@ private fun DownloaderCardDownloadingPreview() {
             state = DownloaderState(status = DownloadManager.STATUS_RUNNING, progress = 0.5f),
             onCancelClick = {},
             onRetryClick = {},
+            onStartNowClick = {},
+            onPauseClick = {},
+            onResumeClick = {},
+        )
+    }
+}
+
+@Composable
+@Preview
+private fun DownloaderCardWaitingForBatteryPreview() {
+    FindroidTheme {
+        DownloaderCard(
+            state =
+                DownloaderState(
+                    status = DownloadManager.STATUS_PAUSED,
+                    progress = 0.5f,
+                    waitText = UiText.DynamicString("Waiting for a charger or 40% battery"),
+                    canStartNow = true,
+                    canPause = true,
+                ),
+            onCancelClick = {},
+            onRetryClick = {},
+            onStartNowClick = {},
+            onPauseClick = {},
+            onResumeClick = {},
         )
     }
 }
@@ -176,6 +252,9 @@ private fun DownloaderCardFailedPreview() {
                 ),
             onCancelClick = {},
             onRetryClick = {},
+            onStartNowClick = {},
+            onPauseClick = {},
+            onResumeClick = {},
         )
     }
 }

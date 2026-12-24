@@ -3,7 +3,9 @@ package dev.jdtech.jellyfin.player.local.presentation
 import android.app.Application
 import android.graphics.Bitmap
 import android.graphics.BitmapFactory
+import android.os.SystemClock
 import android.widget.Toast
+import androidx.annotation.StringRes
 import androidx.lifecycle.SavedStateHandle
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
@@ -11,23 +13,34 @@ import androidx.media3.common.AudioAttributes
 import androidx.media3.common.C
 import androidx.media3.common.MediaItem
 import androidx.media3.common.MediaMetadata
+import androidx.media3.common.PlaybackException
 import androidx.media3.common.Player
 import androidx.media3.common.TrackSelectionOverride
+import androidx.media3.datasource.DefaultDataSource
 import androidx.media3.exoplayer.DefaultRenderersFactory
 import androidx.media3.exoplayer.ExoPlayer
+import androidx.media3.exoplayer.analytics.AnalyticsListener
+import androidx.media3.exoplayer.source.DefaultMediaSourceFactory
+import androidx.media3.exoplayer.source.LoadEventInfo
+import androidx.media3.exoplayer.source.MediaLoadData
 import androidx.media3.exoplayer.trackselection.DefaultTrackSelector
 import dagger.hilt.android.lifecycle.HiltViewModel
+import dev.jdtech.jellyfin.database.ServerDatabaseDao
 import dev.jdtech.jellyfin.models.FindroidSegment
 import dev.jdtech.jellyfin.models.FindroidSegmentType
 import dev.jdtech.jellyfin.player.core.domain.models.PlayerChapter
 import dev.jdtech.jellyfin.player.core.domain.models.PlayerItem
 import dev.jdtech.jellyfin.player.core.domain.models.Trickplay
 import dev.jdtech.jellyfin.player.local.R
+import dev.jdtech.jellyfin.player.local.data.LocalFirstDataSource
+import dev.jdtech.jellyfin.player.local.data.LocalFirstErrorPolicy
+import dev.jdtech.jellyfin.player.local.data.NotDownloadedException
 import dev.jdtech.jellyfin.player.local.domain.PlaylistManager
 import dev.jdtech.jellyfin.player.local.mpv.MPVPlayer
 import dev.jdtech.jellyfin.repository.JellyfinRepository
 import dev.jdtech.jellyfin.settings.domain.AppPreferences
 import dev.jdtech.jellyfin.settings.domain.Constants
+import java.io.IOException
 import java.util.UUID
 import javax.inject.Inject
 import kotlin.math.ceil
@@ -53,6 +66,7 @@ constructor(
     private val playlistManager: PlaylistManager,
     private val repository: JellyfinRepository,
     private val appPreferences: AppPreferences,
+    private val database: ServerDatabaseDao,
     private val savedStateHandle: SavedStateHandle,
 ) : ViewModel(), Player.Listener {
     val player: Player
@@ -102,6 +116,14 @@ constructor(
 
     var isInPictureInPictureMode: Boolean = false
 
+    /** The positions before and after the last time the user has changed it. */
+    private var lastSeek: Pair<Long, Long>? = null
+    private var automaticSeekTarget: Long? = null
+    /** Where it had to start, null as long as that was not a problem. */
+    private var unavailableStart: Long? = null
+    private var stuckState: Pair<Long, Long>? = null
+    private var stuckSince = 0L
+
     init {
         segmentsSkipButton = appPreferences.getValue(appPreferences.playerMediaSegmentsSkipButton)
         segmentsSkipButtonTypes =
@@ -139,7 +161,14 @@ constructor(
                 val renderersFactory =
                     DefaultRenderersFactory(application)
                         .setExtensionRendererMode(DefaultRenderersFactory.EXTENSION_RENDERER_MODE_ON)
+                val dataSourceFactory =
+                    LocalFirstDataSource.Factory(DefaultDataSource.Factory(application), database)
                 ExoPlayer.Builder(application, renderersFactory)
+                    .setMediaSourceFactory(
+                        DefaultMediaSourceFactory(application)
+                            .setDataSourceFactory(dataSourceFactory)
+                            .setLoadErrorHandlingPolicy(LocalFirstErrorPolicy())
+                    )
                     .setAudioAttributes(audioAttributes, true)
                     .setTrackSelector(trackSelector)
                     .setSeekBackIncrementMs(
@@ -174,6 +203,21 @@ constructor(
 
     fun initializePlayer(itemId: UUID, itemKind: String, startFromBeginning: Boolean) {
         player.addListener(this)
+        (player as? ExoPlayer)?.addAnalyticsListener(
+            object : AnalyticsListener {
+                override fun onLoadError(
+                    eventTime: AnalyticsListener.EventTime,
+                    loadEventInfo: LoadEventInfo,
+                    mediaLoadData: MediaLoadData,
+                    error: IOException,
+                    wasCanceled: Boolean,
+                ) {
+                    // The next item is loaded before the current one has ended
+                    val isCurrentItem = eventTime.windowIndex == player.currentMediaItemIndex
+                    if (error is NotDownloadedException && isCurrentItem) onPartMissing()
+                }
+            }
+        )
 
         viewModelScope.launch {
             val startItem =
@@ -192,6 +236,12 @@ constructor(
 
             if (startItem == null) {
                 Timber.e("No start item, stopping player initialization")
+                return@launch
+            }
+
+            if (startItem.isPartialDownload && player !is ExoPlayer) {
+                showMessage(R.string.partial_download_unsupported_player)
+                eventsChannel.trySend(PlayerEvents.NavigateBack)
                 return@launch
             }
 
@@ -238,6 +288,7 @@ constructor(
             MediaItem.Builder()
                 .setMediaId(itemId.toString())
                 .setUri(streamUrl)
+                .setCustomCacheKey(LocalFirstDataSource.createKey(mediaSourceId, remoteSize))
                 .setMediaMetadata(MediaMetadata.Builder().setTitle(name).build())
                 .setSubtitleConfigurations(mediaSubtitles)
                 .build()
@@ -375,7 +426,12 @@ constructor(
                         }
 
                         if (appPreferences.getValue(appPreferences.playerTrickplay)) {
-                            getTrickplay(item)
+                            try {
+                                getTrickplay(item)
+                            } catch (e: Exception) {
+                                // An unreadable image, the next episode still has to be loaded
+                                Timber.e(e)
+                            }
                         }
 
                         playlistManager.setCurrentMediaItemIndex(item.itemId)
@@ -451,6 +507,93 @@ constructor(
             }
         }
         Timber.d("Changed player state to $stateString")
+    }
+
+    override fun onPositionDiscontinuity(
+        oldPosition: Player.PositionInfo,
+        newPosition: Player.PositionInfo,
+        reason: Int,
+    ) {
+        if (reason == Player.DISCONTINUITY_REASON_SEEK) {
+            if (newPosition.positionMs == automaticSeekTarget) {
+                // Otherwise it would go back to a part that can't be played
+                lastSeek = null
+                automaticSeekTarget = null
+                return
+            }
+            lastSeek =
+                if (oldPosition.mediaItemIndex == newPosition.mediaItemIndex) {
+                    // The seek bar seeks multiple times, nothing was played in between then
+                    val origin =
+                        lastSeek?.takeIf { it.second == oldPosition.positionMs }?.first
+                            ?: oldPosition.positionMs
+                    origin to newPosition.positionMs
+                } else {
+                    null
+                }
+        }
+    }
+
+    override fun onPlayerError(error: PlaybackException) {
+        Timber.e(error)
+    }
+
+    /**
+     * Is called for every attempt to load a part that is not downloaded, while the server is not
+     * available. That is not a problem as long as there is something left to play.
+     */
+    private fun onPartMissing() {
+        val state = player.currentPosition to player.bufferedPosition
+        val now = SystemClock.elapsedRealtime()
+        if (player.playbackState != Player.STATE_BUFFERING || stuckState != state) {
+            stuckState = state
+            stuckSince = now
+            return
+        }
+        // It could still be busy with decoding the first frame
+        if (now - stuckSince < STUCK_MILLIS) return
+        stuckState = null
+
+        val position = player.currentPosition
+        val (seekOrigin, seekTarget) = lastSeek ?: (null to null)
+        lastSeek = null
+        when {
+            !_uiState.value.fileLoaded && position > 0 && unavailableStart == null -> {
+                // The user has already watched everything that is downloaded
+                unavailableStart = position
+                seekAutomatically((position - START_EARLIER_MILLIS).coerceAtLeast(0))
+            }
+            !_uiState.value.fileLoaded -> {
+                val start = unavailableStart
+                if (start == null) {
+                    showMessage(R.string.partial_download_unavailable)
+                } else {
+                    showMessage(R.string.partial_download_start)
+                    // The position is saved when the player is closed
+                    seekAutomatically(start)
+                }
+                eventsChannel.trySend(PlayerEvents.NavigateBack)
+            }
+            seekOrigin != null && position == seekTarget -> {
+                showMessage(R.string.partial_download_seek)
+                seekAutomatically(seekOrigin)
+            }
+            else -> {
+                showMessage(R.string.partial_download_end)
+                updatePlaybackProgress()
+                // The play button tries it again
+                player.stop()
+            }
+        }
+    }
+
+    private fun seekAutomatically(position: Long) {
+        automaticSeekTarget = position
+        player.seekTo(position)
+    }
+
+    private fun showMessage(@StringRes textRes: Int) {
+        Toast.makeText(application, textRes, Toast.LENGTH_LONG).show()
     }
 
     override fun onCleared() {
@@ -673,6 +816,11 @@ constructor(
     override fun onIsPlayingChanged(isPlaying: Boolean) {
         super.onIsPlayingChanged(isPlaying)
         eventsChannel.trySend(PlayerEvents.IsPlayingChanged(isPlaying))
+    }
+
+    private companion object {
+        const val START_EARLIER_MILLIS = 10_000L
+        const val STUCK_MILLIS = 900L
     }
 }
 

@@ -1,12 +1,15 @@
 package dev.jdtech.jellyfin.di
 
 import android.app.Application
-import androidx.work.WorkManager
 import dagger.Module
 import dagger.Provides
 import dagger.hilt.InstallIn
 import dagger.hilt.components.SingletonComponent
 import dev.jdtech.jellyfin.database.ServerDatabaseDao
+import dev.jdtech.jellyfin.download.DownloadGate
+import dev.jdtech.jellyfin.download.DownloadNotifications
+import dev.jdtech.jellyfin.download.DownloadScheduler
+import dev.jdtech.jellyfin.download.NetworkMonitor
 import dev.jdtech.jellyfin.repository.JellyfinRepository
 import dev.jdtech.jellyfin.settings.domain.AppPreferences
 import dev.jdtech.jellyfin.utils.Downloader
@@ -23,14 +26,20 @@ object DownloaderModule {
         serverDatabase: ServerDatabaseDao,
         jellyfinRepository: JellyfinRepository,
         appPreferences: AppPreferences,
-        workManager: WorkManager,
+        scheduler: DownloadScheduler,
+        gate: DownloadGate,
+        networkMonitor: NetworkMonitor,
+        notifications: DownloadNotifications,
     ): Downloader {
         return DownloaderImpl(
             application,
             serverDatabase,
             jellyfinRepository,
             appPreferences,
-            workManager,
+            scheduler,
+            gate,
+            networkMonitor,
+            notifications,
         )
     }
 }

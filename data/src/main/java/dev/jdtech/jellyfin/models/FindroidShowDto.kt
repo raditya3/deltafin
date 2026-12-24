@@ -35,3 +35,20 @@ fun FindroidShow.toFindroidShowDto(serverId: String? = null): FindroidShowDto {
         endDate = endDate,
     )
 }
+
+/** Only contains what the episode knows about its show, for when the show can't be loaded yet. */
+fun FindroidEpisode.toPlaceholderShowDto(serverId: String?): FindroidShowDto {
+    return FindroidShowDto(
+        id = seriesId,
+        serverId = serverId,
+        name = seriesName,
+        originalTitle = null,
+        overview = "",
+        runtimeTicks = 0,
+        communityRating = null,
+        officialRating = null,
+        status = "Ended",
+        productionYear = null,
+        endDate = null,
+    )
+}

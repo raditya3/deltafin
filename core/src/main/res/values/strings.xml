@@ -107,6 +107,23 @@
     <string name="manage_servers">Manage servers</string>
     <string name="download_pending">Pending…</string>
     <string name="download_paused">Paused</string>
+    <string name="download_pause">Pause download</string>
+    <string name="download_resume">Resume download</string>
+    <string name="download_cancel">Cancel download</string>
+    <string name="download_waiting">Waiting</string>
+    <string name="download_wait_network">Waiting for an internet connection</string>
+    <string name="download_wait_wifi">Waiting for Wi-Fi</string>
+    <string name="download_wait_battery">Waiting for a charger or %1$d%% battery</string>
+    <string name="download_wait_charger">Waiting for a charger</string>
+    <string name="download_wait_retry">Continues automatically</string>
+    <string name="download_stopped">Download stopped</string>
+    <string name="download_stopped_wifi">Open Findroid when you have Wi-Fi</string>
+    <string name="download_stopped_network">Open Findroid when you\'re online</string>
+    <string name="download_stopped_battery">Low battery. Open Findroid when charging</string>
+    <string name="download_finished">Download finished</string>
+    <string name="download_start_now">Start now</string>
     <string name="download_downloading">Downloading…</string>
     <string name="download_failed">Failed to download</string>
+    <string name="download_error_server">The server doesn\'t allow this download, or the file no longer exists</string>
+    <string name="download_error_storage_full">There is not enough free storage. Free up some space and try again</string>
 </resources>

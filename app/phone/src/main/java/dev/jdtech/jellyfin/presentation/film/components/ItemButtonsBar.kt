@@ -1,8 +1,13 @@
 package dev.jdtech.jellyfin.presentation.film.components
 
+import android.Manifest
+import android.app.Activity
 import android.app.DownloadManager
+import android.content.pm.PackageManager
+import android.os.Build
 import android.os.Environment
 import android.os.StatFs
+import androidx.activity.compose.LocalActivity
 import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
@@ -47,6 +52,9 @@ fun ItemButtonsBar(
     onMarkAsFavoriteClick: () -> Unit,
     onDownloadClick: (storageIndex: Int) -> Unit,
     onDownloadCancelClick: () -> Unit,
+    onDownloadStartNowClick: () -> Unit = {},
+    onDownloadPauseClick: () -> Unit = {},
+    onDownloadResumeClick: () -> Unit = {},
     onDownloadDeleteClick: () -> Unit,
     onTrailerClick: (uri: String) -> Unit,
     modifier: Modifier = Modifier,
@@ -54,6 +62,7 @@ fun ItemButtonsBar(
     canPlay: Boolean = true,
 ) {
     val context = LocalContext.current
+    val activity = LocalActivity.current
     val windowSizeClass = currentWindowAdaptiveInfo().windowSizeClass
 
     val trailerUri =
@@ -164,6 +173,7 @@ fun ItemButtonsBar(
                     } else if (item.canDownload) {
                         FilledTonalIconButton(
                             onClick = {
+                                activity?.requestNotificationPermission()
                                 storageLocations = context.getExternalFilesDirs(null)
                                 if (storageLocations.size > 1) {
                                     storageSelectionDialogOpen = true
@@ -188,6 +198,9 @@ fun ItemButtonsBar(
                             state = downloaderState,
                             onCancelClick = { cancelDownloadDialogOpen = true },
                             onRetryClick = { onDownloadClick(selectedStorageIndex) },
+                            onStartNowClick = onDownloadStartNowClick,
+                            onPauseClick = onDownloadPauseClick,
+                            onResumeClick = onDownloadResumeClick,
                         )
                         Spacer(Modifier.height(MaterialTheme.spacings.small))
                     }
@@ -235,6 +248,17 @@ fun ItemButtonsBar(
                 onDismiss = { deleteDownloadDialogOpen = false },
             )
         }
+    }
+}
+
+/** The download starts regardless of the answer, the system stops asking after two refusals. */
+private fun Activity.requestNotificationPermission() {
+    if (
+        Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU &&
+            checkSelfPermission(Manifest.permission.POST_NOTIFICATIONS) !=
+                PackageManager.PERMISSION_GRANTED
+    ) {
+        requestPermissions(arrayOf(Manifest.permission.POST_NOTIFICATIONS), 0)
     }
 }
 

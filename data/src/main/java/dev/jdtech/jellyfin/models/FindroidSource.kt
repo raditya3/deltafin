@@ -15,7 +15,25 @@ data class FindroidSource(
     val size: Long,
     val mediaStreams: List<FindroidMediaStream>,
     val downloadId: Long? = null,
-)
+    /** The size of the complete video, 0 when nothing of it can be played yet. */
+    val partialDownloadSize: Long = 0,
+) {
+    /** True for a local file that is still being downloaded. */
+    val isPartialDownload: Boolean
+        get() = type == FindroidSourceType.LOCAL && path.endsWith(PARTIAL_DOWNLOAD_SUFFIX)
+
+    val canPlay: Boolean
+        get() = !isPartialDownload || partialDownloadSize > 0
+}
+
+const val PARTIAL_DOWNLOAD_SUFFIX = ".download"
+
+/**
+ * The last part of a video, which is downloaded first because it often contains the index. Only
+ * exists when it is complete, and as long as the video itself is not.
+ */
+fun indexFileOf(videoPath: String): File =
+    File(videoPath.removeSuffix(PARTIAL_DOWNLOAD_SUFFIX) + ".index")
 
 suspend fun MediaSourceInfo.toFindroidSource(
     jellyfinRepository: JellyfinRepository,
@@ -46,6 +64,14 @@ suspend fun MediaSourceInfo.toFindroidSource(
 }
 
 fun FindroidSourceDto.toFindroidSource(serverDatabaseDao: ServerDatabaseDao): FindroidSource {
+    val download =
+        if (path.endsWith(PARTIAL_DOWNLOAD_SUFFIX)) {
+            serverDatabaseDao.getDownloadsBySourceId(id).firstOrNull {
+                it.type == DownloadType.VIDEO
+            }
+        } else {
+            null
+        }
     return FindroidSource(
         id = id,
         name = name,
@@ -55,6 +81,7 @@ fun FindroidSourceDto.toFindroidSource(serverDatabaseDao: ServerDatabaseDao): Fi
         mediaStreams =
             serverDatabaseDao.getMediaStreamsBySourceId(id).map { it.toFindroidMediaStream() },
         downloadId = downloadId,
+        partialDownloadSize = download?.takeIf { it.downloadedBytes > 0 }?.totalBytes ?: 0,
     )
 }
 

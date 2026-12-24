@@ -38,3 +38,15 @@ fun FindroidSeason.toFindroidSeasonDto(): FindroidSeasonDto {
         indexNumber = indexNumber,
     )
 }
+
+/** Only contains what the episode knows about its season, see [toPlaceholderShowDto]. */
+fun FindroidEpisode.toPlaceholderSeasonDto(): FindroidSeasonDto {
+    return FindroidSeasonDto(
+        id = seasonId,
+        seriesId = seriesId,
+        name = seasonName.orEmpty(),
+        seriesName = seriesName,
+        overview = "",
+        indexNumber = parentIndexNumber,
+    )
+}

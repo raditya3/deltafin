@@ -3,10 +3,10 @@ package dev.jdtech.jellyfin.film.presentation.show
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
 import dagger.hilt.android.lifecycle.HiltViewModel
-import dev.jdtech.jellyfin.models.FindroidEpisode
 import dev.jdtech.jellyfin.models.FindroidItemPerson
 import dev.jdtech.jellyfin.models.FindroidShow
 import dev.jdtech.jellyfin.repository.JellyfinRepository
+import dev.jdtech.jellyfin.repository.LocalFallback
 import java.util.UUID
 import javax.inject.Inject
 import kotlinx.coroutines.Dispatchers
@@ -17,7 +17,10 @@ import kotlinx.coroutines.withContext
 import org.jellyfin.sdk.model.api.PersonKind
 
 @HiltViewModel
-class ShowViewModel @Inject constructor(private val repository: JellyfinRepository) : ViewModel() {
+class ShowViewModel
+@Inject
+constructor(private val repository: JellyfinRepository, private val localFallback: LocalFallback) :
+    ViewModel() {
     private val _state = MutableStateFlow(ShowState())
     val state = _state.asStateFlow()
 
@@ -27,9 +30,14 @@ class ShowViewModel @Inject constructor(private val repository: JellyfinReposito
         this.showId = showId
         viewModelScope.launch {
             try {
-                val show = repository.getShow(showId)
-                val nextUp = getNextUp(showId)
-                val seasons = repository.getSeasons(showId)
+                val (show, nextUp, seasons) =
+                    localFallback.load { repository ->
+                        Triple(
+                            repository.getShow(showId),
+                            repository.getNextUp(showId).firstOrNull(),
+                            repository.getSeasons(showId),
+                        )
+                    }
                 val actors = getActors(show)
                 val director = getDirector(show)
                 val writers = getWriters(show)
@@ -47,11 +55,6 @@ class ShowViewModel @Inject constructor(private val repository: JellyfinReposito
                 _state.emit(_state.value.copy(error = e))
             }
         }
-    }
-
-    private suspend fun getNextUp(showId: UUID): FindroidEpisode? {
-        val nextUpItems = repository.getNextUp(showId)
-        return nextUpItems.getOrNull(0)
     }
 
     private suspend fun getActors(item: FindroidShow): List<FindroidItemPerson> {

@@ -643,6 +643,28 @@ class SettingsViewModel @Inject constructor(private val appPreferences: AppPrefe
                                                     backendPreference =
                                                         appPreferences.downloadWhenRoaming,
                                                 ),
+                                                PreferenceSwitch(
+                                                    nameStringResource =
+                                                        R.string.download_on_battery,
+                                                    descriptionStringRes =
+                                                        R.string.download_on_battery_message,
+                                                    supportedDeviceTypes = listOf(DeviceType.PHONE),
+                                                    backendPreference =
+                                                        appPreferences.downloadOnBattery,
+                                                ),
+                                                PreferenceIntInput(
+                                                    nameStringResource =
+                                                        R.string.download_min_battery_level,
+                                                    descriptionStringRes =
+                                                        R.string.download_min_battery_level_message,
+                                                    dependencies =
+                                                        listOf(appPreferences.downloadOnBattery),
+                                                    supportedDeviceTypes = listOf(DeviceType.PHONE),
+                                                    backendPreference =
+                                                        appPreferences.downloadMinBatteryLevel,
+                                                    suffixRes = R.string.percent,
+                                                    range = 10..100,
+                                                ),
                                             )
                                     )
                                 ),
@@ -884,7 +906,8 @@ class SettingsViewModel @Inject constructor(private val appPreferences: AppPrefe
                     is PreferenceIntInput ->
                         appPreferences.setValue(
                             action.preference.backendPreference,
-                            action.preference.value,
+                            action.preference.range?.let { action.preference.value.coerceIn(it) }
+                                ?: action.preference.value,
                         )
                     is PreferenceLongInput ->
                         appPreferences.setValue(

@@ -39,13 +39,9 @@ suspend fun BaseItemDto.toFindroidItem(
 }
 
 fun FindroidItem.isDownloading(): Boolean {
-    return sources
-        .filter { it.type == FindroidSourceType.LOCAL }
-        .any { it.path.endsWith(".download") }
+    return sources.any { it.isPartialDownload }
 }
 
 fun FindroidItem.isDownloaded(): Boolean {
-    return sources
-        .filter { it.type == FindroidSourceType.LOCAL }
-        .any { !it.path.endsWith(".download") }
+    return sources.any { it.type == FindroidSourceType.LOCAL && !it.isPartialDownload }
 }

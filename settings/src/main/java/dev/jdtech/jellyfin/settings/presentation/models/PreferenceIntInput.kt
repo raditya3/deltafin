@@ -16,5 +16,6 @@ data class PreferenceIntInput(
     val backendPreference: PreferenceBackend<Int>,
     @param:StringRes val prefixRes: Int? = null,
     @param:StringRes val suffixRes: Int? = null,
+    val range: IntRange? = null,
     val value: Int = -1,
 ) : Preference

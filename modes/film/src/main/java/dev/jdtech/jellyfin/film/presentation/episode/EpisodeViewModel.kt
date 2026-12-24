@@ -7,6 +7,7 @@ import dev.jdtech.jellyfin.film.domain.VideoMetadataParser
 import dev.jdtech.jellyfin.models.FindroidEpisode
 import dev.jdtech.jellyfin.models.FindroidItemPerson
 import dev.jdtech.jellyfin.repository.JellyfinRepository
+import dev.jdtech.jellyfin.repository.LocalFallback
 import dev.jdtech.jellyfin.settings.domain.AppPreferences
 import java.util.UUID
 import javax.inject.Inject
@@ -22,6 +23,7 @@ class EpisodeViewModel
 @Inject
 constructor(
     private val repository: JellyfinRepository,
+    private val localFallback: LocalFallback,
     private val appPreferences: AppPreferences,
     private val videoMetadataParser: VideoMetadataParser,
 ) : ViewModel() {
@@ -34,7 +36,7 @@ constructor(
         this.episodeId = episodeId
         viewModelScope.launch {
             try {
-                val episode = repository.getEpisode(episodeId)
+                val episode = localFallback.load { it.getEpisode(episodeId) }
                 val videoMetadata = videoMetadataParser.parse(episode.sources.first())
                 val actors = getActors(episode)
                 val displayExtraInfo = appPreferences.getValue(appPreferences.displayExtraInfo)

@@ -8,11 +8,13 @@ import dev.jdtech.jellyfin.models.FindroidItem
 import dev.jdtech.jellyfin.models.FindroidMovie
 import dev.jdtech.jellyfin.models.FindroidSourceType
 import dev.jdtech.jellyfin.models.FindroidSources
+import dev.jdtech.jellyfin.models.PARTIAL_DOWNLOAD_SUFFIX
 import dev.jdtech.jellyfin.player.core.domain.models.ExternalSubtitle
 import dev.jdtech.jellyfin.player.core.domain.models.PlayerChapter
 import dev.jdtech.jellyfin.player.core.domain.models.PlayerItem
 import dev.jdtech.jellyfin.player.core.domain.models.TrickplayInfo
 import dev.jdtech.jellyfin.repository.JellyfinRepository
+import dev.jdtech.jellyfin.repository.LocalFallback
 import java.util.UUID
 import javax.inject.Inject
 import org.jellyfin.sdk.model.api.BaseItemKind
@@ -20,7 +22,7 @@ import org.jellyfin.sdk.model.api.ItemFields
 import org.jellyfin.sdk.model.api.MediaStreamType
 import timber.log.Timber
 
-class PlaylistManager @Inject internal constructor(private val repository: JellyfinRepository) {
+class PlaylistManager @Inject internal constructor(private val localFallback: LocalFallback) {
     private var startItem: FindroidItem? = null
     private var items: List<FindroidItem> = emptyList()
     private val playerItems: MutableList<PlayerItem> = mutableListOf()
@@ -31,6 +33,16 @@ class PlaylistManager @Inject internal constructor(private val repository: Jelly
         itemKind: BaseItemKind,
         mediaSourceIndex: Int? = null,
         startFromBeginning: Boolean = false,
+    ): PlayerItem? = localFallback.load { repository ->
+        getInitialItem(repository, itemId, itemKind, mediaSourceIndex, startFromBeginning)
+    }
+
+    private suspend fun getInitialItem(
+        repository: JellyfinRepository,
+        itemId: UUID,
+        itemKind: BaseItemKind,
+        mediaSourceIndex: Int?,
+        startFromBeginning: Boolean,
     ): PlayerItem? {
         Timber.d("Retrieving initial player item")
 
@@ -122,7 +134,7 @@ class PlaylistManager @Inject internal constructor(private val repository: Jelly
 
         val playbackPosition =
             if (!startFromBeginning) initialItem.playbackPositionTicks.div(10000) else 0
-        val playerItem = initialItem.toPlayerItem(mediaSourceIndex, playbackPosition)
+        val playerItem = initialItem.toPlayerItem(repository, mediaSourceIndex, playbackPosition)
         playerItems.add(playerItem)
 
         return playerItem
@@ -142,7 +154,7 @@ class PlaylistManager @Inject internal constructor(private val repository: Jelly
                         val item = items[itemIndex]
                         if (playerItems.firstOrNull { it.itemId == item.id } == null) {
                             try {
-                                item.toPlayerItem(null, 0L)
+                                localFallback.load { item.toPlayerItem(it, null, 0L) }
                             } catch (e: Exception) {
                                 Timber.e("Failed to retrieve previous player item: $e")
                                 null
@@ -176,7 +188,7 @@ class PlaylistManager @Inject internal constructor(private val repository: Jelly
                         val item = items[itemIndex]
                         if (playerItems.firstOrNull { it.itemId == item.id } == null) {
                             try {
-                                item.toPlayerItem(null, 0L)
+                                localFallback.load { item.toPlayerItem(it, null, 0L) }
                             } catch (e: Exception) {
                                 Timber.e("Failed to retrieve next player item: $e")
                                 null
@@ -201,6 +213,7 @@ class PlaylistManager @Inject internal constructor(private val repository: Jelly
     }
 
     private suspend fun FindroidItem.toPlayerItem(
+        repository: JellyfinRepository,
         mediaSourceIndex: Int?,
         playbackPosition: Long,
     ): PlayerItem {
@@ -209,7 +222,12 @@ class PlaylistManager @Inject internal constructor(private val repository: Jelly
         val mediaSources = repository.getMediaSources(id, true)
         val mediaSource =
             if (mediaSourceIndex == null) {
-                mediaSources.firstOrNull { it.type == FindroidSourceType.LOCAL } ?: mediaSources[0]
+                // A partial download must never be preferred over the remote source
+                val completeSources = mediaSources.filterNot { it.isPartialDownload }
+                completeSources.firstOrNull { it.type == FindroidSourceType.LOCAL }
+                    ?: completeSources.firstOrNull()
+                    ?: mediaSources.firstOrNull { it.canPlay }
+                    ?: error("No playable source available for ${this.name}")
             } else {
                 mediaSources[mediaSourceIndex]
             }
@@ -218,7 +236,8 @@ class PlaylistManager @Inject internal constructor(private val repository: Jelly
                 .filter { mediaStream ->
                     mediaStream.isExternal &&
                         mediaStream.type == MediaStreamType.SUBTITLE &&
-                        !mediaStream.path.isNullOrBlank()
+                        !mediaStream.path.isNullOrBlank() &&
+                        !mediaStream.path!!.endsWith(PARTIAL_DOWNLOAD_SUFFIX)
                 }
                 .map { mediaStream ->
                     ExternalSubtitle(
@@ -255,6 +274,10 @@ class PlaylistManager @Inject internal constructor(private val repository: Jelly
             itemId = id,
             mediaSourceId = mediaSource.id,
             mediaSourceUri = mediaSource.path,
+            remoteSize =
+                if (mediaSource.type == FindroidSourceType.REMOTE) mediaSource.size
+                else mediaSource.partialDownloadSize,
+            isPartialDownload = mediaSource.isPartialDownload,
             playbackPosition = playbackPosition,
             parentIndexNumber = if (this is FindroidEpisode) parentIndexNumber else null,
             indexNumber = if (this is FindroidEpisode) indexNumber else null,

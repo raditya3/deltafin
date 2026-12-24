@@ -82,6 +82,8 @@ class AppPreferences @Inject constructor(val sharedPreferences: SharedPreference
     // Downloads
     val downloadOverMobileData = Preference("pref_downloads_mobile_data", false)
     val downloadWhenRoaming = Preference("pref_downloads_roaming", false)
+    val downloadOnBattery = Preference("pref_downloads_on_battery", true)
+    val downloadMinBatteryLevel = Preference("pref_downloads_min_battery_level", 40)
 
     // Network
     val requestTimeout =

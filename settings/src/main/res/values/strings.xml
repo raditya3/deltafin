@@ -30,6 +30,10 @@
     <string name="mpv_player">mpv player</string>
     <string name="download_mobile_data">Download using mobile data</string>
     <string name="download_roaming">Download when roaming</string>
+    <string name="download_on_battery">Download on battery power</string>
+    <string name="download_on_battery_message">Turn off to only download while charging</string>
+    <string name="download_min_battery_level">Minimum battery level</string>
+    <string name="download_min_battery_level_message">Downloads wait for a charger when the battery is below this level (10 to 100%)</string>
     <string name="mpv_player_summary">Use the experimental mpv player to play videos. mpv has support for more video, audio and subtitle codecs.</string>
     <string name="gestures">Gestures</string>
     <string name="player_gestures">Player gestures</string>
@@ -71,6 +75,7 @@
     <string name="extra_info">Display Extra Info</string>
     <string name="extra_info_summary">Displays detailed information about Audio, Video and Subtitles</string>
     <string name="mb">MB</string>
+    <string name="percent" translatable="false">%</string>
     <string name="ms">ms</string>
     <string name="seconds">s</string>
     <string name="app_language">App language</string>

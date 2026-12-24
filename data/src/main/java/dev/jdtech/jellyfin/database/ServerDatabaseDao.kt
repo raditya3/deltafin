@@ -6,6 +6,10 @@ import androidx.room.OnConflictStrategy
 import androidx.room.Query
 import androidx.room.Transaction
 import androidx.room.Update
+import androidx.room.Upsert
+import dev.jdtech.jellyfin.models.DownloadDto
+import dev.jdtech.jellyfin.models.DownloadError
+import dev.jdtech.jellyfin.models.DownloadState
 import dev.jdtech.jellyfin.models.FindroidEpisodeDto
 import dev.jdtech.jellyfin.models.FindroidMediaStreamDto
 import dev.jdtech.jellyfin.models.FindroidMovieDto
@@ -23,6 +27,7 @@ import dev.jdtech.jellyfin.models.ServerWithAddressesAndUsers
 import dev.jdtech.jellyfin.models.ServerWithUsers
 import dev.jdtech.jellyfin.models.User
 import java.util.UUID
+import kotlinx.coroutines.flow.Flow
 
 @Dao
 interface ServerDatabaseDao {
@@ -94,6 +99,8 @@ interface ServerDatabaseDao {
 
     @Query("SELECT * FROM movies WHERE id = :id") fun getMovie(id: UUID): FindroidMovieDto
 
+    @Query("SELECT * FROM movies WHERE id = :id") fun findMovie(id: UUID): FindroidMovieDto?
+
     @Query(
         "SELECT * FROM movies JOIN sources ON movies.id = sources.itemId ORDER BY movies.name ASC"
     )
@@ -101,6 +108,14 @@ interface ServerDatabaseDao {
 
     @Query("SELECT * FROM sources WHERE itemId = :itemId")
     fun getSources(itemId: UUID): List<FindroidSourceDto>
+
+    /** Movies, shows, seasons and episodes. */
+    @Query(
+        "SELECT EXISTS(SELECT 1 FROM movies WHERE id = :id UNION ALL SELECT 1 FROM shows WHERE id = :id UNION ALL SELECT 1 FROM seasons WHERE id = :id UNION ALL SELECT 1 FROM episodes WHERE id = :id)"
+    )
+    fun isItemStored(id: UUID): Boolean
+
+    @Query("SELECT * FROM sources WHERE id = :id") fun getSource(id: String): FindroidSourceDto?
 
     @Query("SELECT * FROM sources WHERE downloadId = :downloadId")
     fun getSourceByDownloadId(downloadId: Long): FindroidSourceDto?
@@ -153,6 +168,8 @@ interface ServerDatabaseDao {
 
     @Insert(onConflict = OnConflictStrategy.IGNORE) fun insertShow(show: FindroidShowDto)
 
+    @Upsert fun upsertShow(show: FindroidShowDto)
+
     @Query("SELECT * FROM shows WHERE id = :id") fun getShow(id: UUID): FindroidShowDto
 
     @Query("SELECT * FROM shows ORDER BY name ASC") fun getShows(): List<FindroidShowDto>
@@ -164,6 +181,8 @@ interface ServerDatabaseDao {
 
     @Insert(onConflict = OnConflictStrategy.IGNORE) fun insertSeason(show: FindroidSeasonDto)
 
+    @Upsert fun upsertSeason(season: FindroidSeasonDto)
+
     @Query("SELECT * FROM seasons WHERE id = :id") fun getSeason(id: UUID): FindroidSeasonDto
 
     @Query("SELECT * FROM seasons WHERE seriesId = :seriesId ORDER BY indexNumber ASC")
@@ -174,6 +193,8 @@ interface ServerDatabaseDao {
     @Insert(onConflict = OnConflictStrategy.IGNORE) fun insertEpisode(episode: FindroidEpisodeDto)
 
     @Query("SELECT * FROM episodes WHERE id = :id") fun getEpisode(id: UUID): FindroidEpisodeDto
+
+    @Query("SELECT * FROM episodes WHERE id = :id") fun findEpisode(id: UUID): FindroidEpisodeDto?
 
     @Query(
         "SELECT * FROM episodes WHERE seriesId = :seriesId ORDER BY parentIndexNumber ASC, indexNumber ASC"
@@ -257,4 +278,97 @@ interface ServerDatabaseDao {
 
     @Query("SELECT * FROM trickplayInfos WHERE sourceId = :sourceId")
     fun getTrickplayInfo(sourceId: String): FindroidTrickplayInfoDto?
+
+    @Insert fun insertDownload(download: DownloadDto): Long
+
+    @Query("SELECT * FROM downloads WHERE id = :id") fun getDownload(id: Long): DownloadDto?
+
+    @Query("SELECT * FROM downloads WHERE sourceId = :sourceId")
+    fun getDownloadsBySourceId(sourceId: String): List<DownloadDto>
+
+    @Query("SELECT * FROM downloads WHERE state NOT IN ('PAUSED', 'FAILED')")
+    fun getUnfinishedDownloads(): List<DownloadDto>
+
+    @Query("SELECT * FROM downloads WHERE sourceId = :sourceId AND type = 'VIDEO' LIMIT 1")
+    fun observeVideoDownload(sourceId: String): Flow<DownloadDto?>
+
+    @Query("UPDATE downloads SET state = :state WHERE id = :id")
+    fun setDownloadState(id: Long, state: DownloadState)
+
+    /** Returns 0 when the download has been removed or paused in the meantime. */
+    @Query(
+        "UPDATE downloads SET state = 'RUNNING' WHERE id = :id AND state NOT IN ('PAUSED', 'FAILED')"
+    )
+    fun startDownload(id: Long): Int
+
+    @Query("UPDATE downloads SET state = 'PAUSED' WHERE sourceId = :sourceId AND state != 'FAILED'")
+    fun pauseDownloads(sourceId: String)
+
+    @Query("UPDATE downloads SET state = 'QUEUED' WHERE sourceId = :sourceId AND state = 'PAUSED'")
+    fun resumeDownloads(sourceId: String)
+
+    @Query("UPDATE downloads SET state = 'WAITING' WHERE state = 'RUNNING'")
+    fun setRunningDownloadsWaiting()
+
+    @Query(
+        "UPDATE downloads SET downloadedBytes = :downloadedBytes, totalBytes = :totalBytes, validator = :validator, attempts = 0 WHERE id = :id"
+    )
+    fun setDownloadProgress(id: Long, downloadedBytes: Long, totalBytes: Long, validator: String?)
+
+    @Query("UPDATE downloads SET attempts = attempts + 1 WHERE id = :id")
+    fun increaseDownloadAttempts(id: Long)
+
+    @Query("UPDATE downloads SET state = 'FAILED', error = :error WHERE sourceId = :sourceId")
+    fun failDownloads(sourceId: String, error: DownloadError)
+
+    @Query(
+        "UPDATE downloads SET state = 'QUEUED', error = NULL, attempts = 0 WHERE sourceId = :sourceId AND state = 'FAILED'"
+    )
+    fun requeueFailedDownloads(sourceId: String)
+
+    @Query("UPDATE downloads SET url = :url WHERE sourceId = :sourceId AND type = 'VIDEO'")
+    fun setVideoDownloadUrl(sourceId: String, url: String)
+
+    @Query("DELETE FROM downloads WHERE id = :id") fun deleteDownload(id: Long)
+
+    @Query("DELETE FROM downloads WHERE sourceId = :sourceId")
+    fun deleteDownloadsBySourceId(sourceId: String)
+
+    /** Stores everything that is needed to finish a download without the user. */
+    @Transaction
+    fun insertDownloads(
+        source: FindroidSourceDto,
+        userData: FindroidUserDataDto,
+        downloads: List<DownloadDto>,
+    ) {
+        insertSource(source)
+        insertUserData(userData)
+        downloads.forEach { insertDownload(it) }
+    }
+
+    @Transaction
+    fun finishMetadataDownload(
+        download: DownloadDto,
+        videoUrl: String,
+        subtitles: List<Pair<FindroidMediaStreamDto, DownloadDto>>,
+    ) {
+        setVideoDownloadUrl(download.sourceId, videoUrl)
+        for ((mediaStream, subtitleDownload) in subtitles) {
+            insertMediaStream(mediaStream)
+            insertDownload(subtitleDownload)
+        }
+        deleteDownload(download.id)
+    }
+
+    /** Points the source or media stream to its finished file. */
+    @Transaction
+    fun finishFileDownload(download: DownloadDto, path: String) {
+        val mediaStreamId = download.mediaStreamId
+        if (mediaStreamId != null) {
+            setMediaStreamPath(mediaStreamId, path)
+        } else {
+            setSourcePath(download.sourceId, path)
+        }
+        deleteDownload(download.id)
+    }
 }
