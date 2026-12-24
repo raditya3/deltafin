@@ -37,7 +37,16 @@ android {
     }
 
     signingConfigs {
-        if (signingProperties != null) {
+        val keystoreFile = System.getenv("SIGNING_KEYSTORE_FILE")
+        if (keystoreFile != null) {
+            // Set by the release workflow
+            register("release") {
+                storeFile = file(keystoreFile)
+                storePassword = System.getenv("SIGNING_KEYSTORE_PASSWORD")
+                keyAlias = System.getenv("SIGNING_KEY_ALIAS")
+                keyPassword = System.getenv("SIGNING_KEY_PASSWORD")
+            }
+        } else if (signingProperties != null) {
             register("release") {
                 storeFile = rootProject.file(signingProperties.getProperty("storeFile"))
                 storePassword = signingProperties.getProperty("storePassword")

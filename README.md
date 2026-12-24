@@ -6,7 +6,7 @@ Deltafin is a third-party Android application for Jellyfin that provides a nativ
 
 It is a fork of [Findroid](https://github.com/jarnedemeulemeester/findroid) by [Jarne Demeulemeester](https://github.com/jarnedemeulemeester), with features of its own. Most of this app is the work of Jarne and the other Findroid contributors. See [Credits](#credits).
 
-**Deltafin is not affiliated with or supported by the Findroid project.** Please report problems with this app [here](https://github.com/raditya3/findroid-delta/issues), not to Findroid.
+**Deltafin is not affiliated with or supported by the Findroid project.** Please report problems with this app [here](https://github.com/raditya3/deltafin/issues), not to Findroid.
 
 ## What is different from Findroid
 - Downloads made for slow and unstable connections
@@ -16,6 +16,9 @@ It is a fork of [Findroid](https://github.com/jarnedemeulemeester/findroid) by [
   - Parts that are already downloaded are never streamed again (ExoPlayer only)
 - The player shows if a video is loaded from the download or from the server
 - Has its own app ID, so it can be installed next to Findroid
+
+## Download
+Get the latest version from [Releases](https://github.com/raditya3/deltafin/releases/latest). Most phones need the `arm64-v8a` file.
 
 ## Screenshots
 These screenshots are from Findroid.
@@ -56,13 +59,25 @@ These screenshots are from Findroid.
 - Websocket connection (Syncplay)
 - Chromecast support
 
+## Releases
+Every change on `main` is built and added to [Releases](https://github.com/raditya3/deltafin/releases) automatically, if the formatting check, the unit tests and the debug builds pass. Changes to only documents or pictures don't make a release.
+
+The release build is signed with a key from these [repository secrets](https://docs.github.com/actions/security-for-github-actions/security-guides/using-secrets-in-github-actions):
+
+| Secret                      | Value                                |
+|-----------------------------|--------------------------------------|
+| `SIGNING_KEYSTORE`          | The keystore file, encoded as Base64 |
+| `SIGNING_KEYSTORE_PASSWORD` | Password of the keystore             |
+| `SIGNING_KEY_ALIAS`         | Name of the key                      |
+| `SIGNING_KEY_PASSWORD`      | Password of the key                  |
+
 ## Credits
 Deltafin is based on [Findroid](https://github.com/jarnedemeulemeester/findroid), created by [Jarne Demeulemeester](https://github.com/jarnedemeulemeester) and its [contributors](https://github.com/jarnedemeulemeester/findroid/graphs/contributors). The translations are made by the Findroid community.
 
 If you like this app, consider [supporting the developer of Findroid](https://ko-fi.com/jarnedemeulemeester).
 
 ## License
-Like Findroid, this project is licensed under [GPLv3](LICENSE). It is a modified version of Findroid, changed since December 2026. The [commit history](https://github.com/raditya3/findroid-delta/commits) shows all changes.
+Like Findroid, this project is licensed under [GPLv3](LICENSE). It is a modified version of Findroid, changed since December 2026. The [commit history](https://github.com/raditya3/deltafin/commits) shows all changes.
 
 The logo contains a modified version of the Android robot.
 

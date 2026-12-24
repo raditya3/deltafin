@@ -128,7 +128,7 @@ fun AboutScreen(navigateBack: () -> Unit) {
                             Spacer(Modifier.height(MaterialTheme.spacings.medium))
                             LinkButton(
                                 icon = CoreR.drawable.ic_github,
-                                url = "https://github.com/raditya3/findroid-delta",
+                                url = "https://github.com/raditya3/deltafin",
                             )
                             Spacer(Modifier.height(MaterialTheme.spacings.medium))
                             HorizontalDivider()
