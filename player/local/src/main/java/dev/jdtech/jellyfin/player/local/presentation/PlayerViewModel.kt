@@ -50,8 +50,11 @@ import kotlinx.coroutines.GlobalScope
 import kotlinx.coroutines.channels.Channel
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.MutableStateFlow
+import kotlinx.coroutines.flow.SharingStarted
 import kotlinx.coroutines.flow.asStateFlow
+import kotlinx.coroutines.flow.combine
 import kotlinx.coroutines.flow.receiveAsFlow
+import kotlinx.coroutines.flow.stateIn
 import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
@@ -83,6 +86,22 @@ constructor(
             )
         )
     val uiState = _uiState.asStateFlow()
+
+    private val currentItem = MutableStateFlow<PlayerItem?>(null)
+    /** By source id, because the next item is loaded before the current one has ended. */
+    private val isReadLocally = MutableStateFlow(emptyMap<String, Boolean>())
+
+    /** If the video is loaded from this device or from the server, null when not known yet. */
+    val isLocal =
+        combine(currentItem, isReadLocally) { item, origins ->
+                when {
+                    item == null -> null
+                    // Both can be used, so the address doesn't say anything
+                    player is ExoPlayer && item.remoteSize > 0 -> origins[item.mediaSourceId]
+                    else -> !item.mediaSourceUri.startsWith("http")
+                }
+            }
+            .stateIn(viewModelScope, SharingStarted.WhileSubscribed(), null)
 
     private val eventsChannel = Channel<PlayerEvents>()
     val eventsChannelFlow = eventsChannel.receiveAsFlow()
@@ -162,7 +181,12 @@ constructor(
                     DefaultRenderersFactory(application)
                         .setExtensionRendererMode(DefaultRenderersFactory.EXTENSION_RENDERER_MODE_ON)
                 val dataSourceFactory =
-                    LocalFirstDataSource.Factory(DefaultDataSource.Factory(application), database)
+                    LocalFirstDataSource.Factory(
+                        DefaultDataSource.Factory(application),
+                        database,
+                    ) { sourceId, isLocal ->
+                        isReadLocally.update { it + (sourceId to isLocal) }
+                    }
                 ExoPlayer.Builder(application, renderersFactory)
                     .setMediaSourceFactory(
                         DefaultMediaSourceFactory(application)
@@ -400,6 +424,8 @@ constructor(
                 items
                     .first { it.itemId.toString() == player.currentMediaItem?.mediaId }
                     .let { item ->
+                        currentItem.value = item
+
                         val itemTitle =
                             if (item.parentIndexNumber != null && item.indexNumber != null) {
                                 if (item.indexNumberEnd == null) {

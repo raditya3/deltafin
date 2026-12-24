@@ -26,14 +26,19 @@ class NotDownloadedException(cause: IOException? = null) : IOException(cause)
  */
 @OptIn(UnstableApi::class)
 class LocalFirstDataSource
-private constructor(private val upstream: DataSource, private val database: ServerDatabaseDao) :
-    DataSource {
+private constructor(
+    private val upstream: DataSource,
+    private val database: ServerDatabaseDao,
+    private val onOriginChanged: (sourceId: String, isLocal: Boolean) -> Unit,
+) : DataSource {
+    /** @param onOriginChanged Is called on the thread that is loading the media. */
     class Factory(
         private val upstreamFactory: DataSource.Factory,
         private val database: ServerDatabaseDao,
+        private val onOriginChanged: (sourceId: String, isLocal: Boolean) -> Unit,
     ) : DataSource.Factory {
         override fun createDataSource(): DataSource =
-            LocalFirstDataSource(upstreamFactory.createDataSource(), database)
+            LocalFirstDataSource(upstreamFactory.createDataSource(), database, onOriginChanged)
     }
 
     private var reader: LocalFirstReader? = null
@@ -68,7 +73,12 @@ private constructor(private val upstream: DataSource, private val database: Serv
 
                 override fun close() = upstream.close()
             }
-        val reader = LocalFirstReader(findLocal = { findLocal(media, it) }, remote = remote)
+        val reader =
+            LocalFirstReader(
+                findLocal = { findLocal(media, it) },
+                remote = remote,
+                onOriginChanged = { isLocal -> onOriginChanged(media.sourceId, isLocal) },
+            )
         this.reader = reader
         return reader.open(dataSpec.position, dataSpec.length)
     }

@@ -22,6 +22,7 @@ class LocalFirstReaderTest {
     private val remote = FakeRemote()
     private var onSleep: () -> Unit = {}
     private var sleptMillis = 0L
+    private val origins = mutableListOf<Boolean>()
 
     private inner class FakeRemote : RemoteBytes {
         val opened = mutableListOf<Pair<Long, Long>>()
@@ -71,6 +72,7 @@ class LocalFirstReaderTest {
             checkIntervalBytes = 1_000,
             minLocalBytes = 2_000,
             maxWaitMillis = 5_000,
+            onOriginChanged = { isLocal -> origins.add(isLocal) },
             sleep = {
                 sleptMillis += it
                 onSleep()
@@ -111,6 +113,28 @@ class LocalFirstReaderTest {
         assertEquals(10_000, reader.open(0, -1))
         assertArrayEquals(content, reader.readAll())
         assertEquals(listOf(4_321L to 5_679L), remote.opened)
+    }
+
+    @Test
+    fun `reports where the bytes come from`() {
+        setDownloaded(4_000)
+        setIndex(7_000)
+        val reader = createReader()
+        reader.open(0, -1)
+        reader.readAll()
+
+        assertEquals(listOf(true, false, true), origins)
+    }
+
+    @Test
+    fun `does not report the server when it can not be reached`() {
+        setDownloaded(4_000)
+        remote.isOffline = true
+        val reader = createReader()
+        reader.open(0, -1)
+        assertThrows(IOException::class.java) { reader.readAll() }
+
+        assertEquals(listOf(true), origins)
     }
 
     @Test

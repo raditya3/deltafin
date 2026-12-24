@@ -246,6 +246,19 @@
                 android:textColor="@android:color/white"
                 android:textSize="14sp"
                 tools:text="24:21" />
+
+            <TextView
+                android:id="@+id/video_origin"
+                android:layout_width="wrap_content"
+                android:layout_height="wrap_content"
+                android:layout_marginStart="16dp"
+                android:drawablePadding="6dp"
+                android:gravity="center_vertical"
+                android:textColor="@android:color/white"
+                android:textSize="14sp"
+                android:visibility="gone"
+                tools:text="From download"
+                tools:visibility="visible" />
         </LinearLayout>
 
 

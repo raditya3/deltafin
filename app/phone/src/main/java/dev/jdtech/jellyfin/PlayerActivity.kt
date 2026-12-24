@@ -34,8 +34,10 @@ import androidx.media3.ui.DefaultTimeBar
 import androidx.media3.ui.PlayerControlView
 import androidx.media3.ui.PlayerView
 import dagger.hilt.android.AndroidEntryPoint
+import dev.jdtech.jellyfin.core.R as CoreR
 import dev.jdtech.jellyfin.databinding.ActivityPlayerBinding
 import dev.jdtech.jellyfin.download.DownloadScheduler
+import dev.jdtech.jellyfin.player.local.R as PlayerR
 import dev.jdtech.jellyfin.player.local.presentation.PlayerEvents
 import dev.jdtech.jellyfin.player.local.presentation.PlayerViewModel
 import dev.jdtech.jellyfin.presentation.player.SpeedSelectionDialogFragment
@@ -49,6 +51,8 @@ import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
 import timber.log.Timber
+
+private const val ORIGIN_ICON_SIZE_DP = 16
 
 var isControlsLocked: Boolean = false
 
@@ -138,6 +142,7 @@ class PlayerActivity : BasePlayerActivity() {
         }
 
         val videoNameTextView = binding.playerView.findViewById<TextView>(R.id.video_name)
+        val videoOriginTextView = binding.playerView.findViewById<TextView>(R.id.video_origin)
 
         val audioButton = binding.playerView.findViewById<ImageButton>(R.id.btn_audio_track)
         val subtitleButton = binding.playerView.findViewById<ImageButton>(R.id.btn_subtitle)
@@ -219,6 +224,13 @@ class PlayerActivity : BasePlayerActivity() {
                                 pipButton.imageAlpha = 255
                             }
                         }
+                    }
+                }
+
+                launch {
+                    viewModel.isLocal.collect { isLocal ->
+                        videoOriginTextView.isVisible = isLocal != null
+                        if (isLocal != null) videoOriginTextView.showOrigin(isLocal)
                     }
                 }
 
@@ -365,6 +377,20 @@ class PlayerActivity : BasePlayerActivity() {
         ) {
             pictureInPicture()
         }
+    }
+
+    private fun TextView.showOrigin(isLocal: Boolean) {
+        val icon =
+            getDrawable(if (isLocal) CoreR.drawable.ic_download else CoreR.drawable.ic_server)
+                ?.mutate()
+        val iconSize = (ORIGIN_ICON_SIZE_DP * resources.displayMetrics.density).toInt()
+        icon?.setBounds(0, 0, iconSize, iconSize)
+        icon?.setTint(Color.WHITE)
+        setCompoundDrawablesRelative(icon, null, null, null)
+        setText(
+            if (isLocal) PlayerR.string.player_origin_download
+            else PlayerR.string.player_origin_server
+        )
     }
 
     private fun finishPlayback() {

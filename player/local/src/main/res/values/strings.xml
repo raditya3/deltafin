@@ -22,6 +22,8 @@
     <string name="player_controls_skip_preview">Skip preview</string>
     <string name="player_controls_skip_commercial">Skip commercial</string>
     <string name="player_controls_skip_unknown">Skip</string>
+    <string name="player_origin_download">From download</string>
+    <string name="player_origin_server">From server</string>
     <string name="partial_download_end">The rest isn\'t downloaded yet</string>
     <string name="partial_download_seek">This part isn\'t downloaded yet</string>
     <string name="partial_download_start">The video isn\'t downloaded up to your last position yet</string>

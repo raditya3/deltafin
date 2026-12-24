@@ -42,6 +42,8 @@ interface RemoteBytes {
  * @param maxWaitMillis How long to wait for the download after reading everything it has. Otherwise
  *   the same bytes would be transferred twice, and both would only get half of the speed. Has to be
  *   longer than the time between two updates of its progress.
+ * @param onOriginChanged Is called when bytes come from this device (true) or the server (false),
+ *   and were read from the other one before. Also for the first bytes.
  */
 class LocalFirstReader(
     private val findLocal: (position: Long) -> LocalBytes?,
@@ -50,7 +52,9 @@ class LocalFirstReader(
     private val minLocalBytes: Long = 2L * 1024 * 1024,
     private val maxWaitMillis: Long = 8_000,
     private val sleep: (millis: Long) -> Unit = Thread::sleep,
+    private val onOriginChanged: (isLocal: Boolean) -> Unit = {},
 ) {
+    private var wasLocal: Boolean? = null
     private var position = 0L
     private var remaining = UNKNOWN_LENGTH
     private var localFile: RandomAccessFile? = null
@@ -100,7 +104,7 @@ class LocalFirstReader(
         val read = remote.read(buffer, offset, limit(length))
         if (read > 0) {
             remoteBytesSinceCheck += read
-            advance(read)
+            advance(read, isLocal = false)
         }
         return read
     }
@@ -157,7 +161,7 @@ class LocalFirstReader(
                 // For example a removed SD card
                 -1
             }
-        if (read > 0) advance(read)
+        if (read > 0) advance(read, isLocal = true)
         return read
     }
 
@@ -171,9 +175,13 @@ class LocalFirstReader(
     private fun limit(length: Int): Int =
         if (remaining == UNKNOWN_LENGTH) length else minOf(length.toLong(), remaining).toInt()
 
-    private fun advance(read: Int) {
+    private fun advance(read: Int, isLocal: Boolean) {
         position += read
         if (remaining != UNKNOWN_LENGTH) remaining -= read
+        if (isLocal != wasLocal) {
+            wasLocal = isLocal
+            onOriginChanged(isLocal)
+        }
     }
 
     private fun closeLocal() {
