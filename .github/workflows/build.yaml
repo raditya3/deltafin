@@ -4,23 +4,17 @@ on:
   push:
     branches:
       - '**'
-    paths-ignore: &docs
-      - '**.md'
-      - 'PRIVACY'
-      - 'images/**'
-      - 'fastlane/**'
-      - '.github/ISSUE_TEMPLATE/**'
   pull_request:
-    paths-ignore: *docs
+  # Started by hand on main, this also makes a release
   workflow_dispatch:
 
 permissions:
   contents: read
 
 concurrency:
-  group: ${{ github.workflow }}-${{ github.ref }}
-  # Never stop a release halfway
-  cancel-in-progress: ${{ github.ref != 'refs/heads/main' }}
+  # Every pushed commit and release has its own group, so that it's always finished
+  group: ${{ github.workflow }}-${{ github.event_name == 'pull_request' && github.ref || github.run_id }}
+  cancel-in-progress: true
 
 # The actions are set to exact versions, because a tag can be moved to other code. The release job
 # has access to the signing key.
@@ -120,10 +114,25 @@ jobs:
           name: tv-libre-x86-debug.apk
           path: ./app/tv/build/outputs/apk/libre/debug/tv-libre-x86-debug.apk
 
+  # One check that tells if everything is fine
+  passing:
+    name: Build passing
+    needs: [lint, test, assemble]
+    # Without this it would be skipped after a failure, and GitHub accepts skipped checks
+    if: always()
+    runs-on: ubuntu-26.04
+    steps:
+      - name: Check the results
+        env:
+          RESULTS: ${{ join(needs.*.result, ' ') }}
+        run: |
+          echo "Lint, test, assemble: $RESULTS"
+          [ "$RESULTS" = "success success success" ]
+
   release:
     name: Release
-    needs: [lint, test, assemble]
-    if: github.event_name != 'pull_request' && github.ref == 'refs/heads/main'
+    needs: passing
+    if: github.event_name == 'workflow_dispatch' && github.ref == 'refs/heads/main'
     runs-on: ubuntu-26.04
     permissions:
       contents: write

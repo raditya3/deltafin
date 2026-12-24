@@ -16,7 +16,7 @@ Results of the review of the whole app in December 2026.
 ## How releases are protected
 
 - The signing key and its passwords are GitHub secrets. Only the release job can read them, and it
-  only runs on `main`.
+  only runs when it is started by hand on `main`.
 - GitHub Actions are set to exact commits, and the download of Gradle is checked with a checksum.
 - `local.properties` and keystore files are ignored by git.
 

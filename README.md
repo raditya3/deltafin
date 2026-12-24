@@ -2,6 +2,8 @@
 
 # Deltafin
 
+[![Build](https://github.com/raditya3/deltafin/actions/workflows/build.yaml/badge.svg?branch=main&event=push)](https://github.com/raditya3/deltafin/actions/workflows/build.yaml?query=branch%3Amain)
+
 Deltafin is a third-party Android application for Jellyfin that provides a native user interface to browse and play movies and series.
 
 It is a fork of [Findroid](https://github.com/jarnedemeulemeester/findroid) by [Jarne Demeulemeester](https://github.com/jarnedemeulemeester), with features of its own. Most of this app is the work of Jarne and the other Findroid contributors. See [Credits](#credits).
@@ -57,7 +59,9 @@ These screenshots are from Findroid.
   - Auto skip
 
 ## Releases
-Every change on `main` is built and added to [Releases](https://github.com/raditya3/deltafin/releases) automatically, if the formatting check, the unit tests and the debug builds pass. Changes to only documents or pictures don't make a release.
+Every commit is checked: formatting, unit tests and debug builds. The check "Build passing" shows if all of them are fine.
+
+A release is only made by hand. Open the [Build workflow](https://github.com/raditya3/deltafin/actions/workflows/build.yaml), select "Run workflow" and the branch `main`. If all checks pass, the signed app is added to [Releases](https://github.com/raditya3/deltafin/releases).
 
 The release build is signed with a key from these [repository secrets](https://docs.github.com/actions/security-for-github-actions/security-guides/using-secrets-in-github-actions):
 

@@ -15,7 +15,7 @@ Deltafin is a fork of [Findroid](https://github.com/jarnedemeulemeester/findroid
 - Format: `./gradlew ktfmtFormat`, checked by `./gradlew ktfmtCheck`
 - JDK 17 is required
 
-These checks have to pass before `main` is released automatically, see `.github/workflows/build.yaml`.
+These checks run for every commit. Releases are started by hand, and need them to pass as well, see `.github/workflows/build.yaml`.
 
 ## Modules
 
