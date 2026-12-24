@@ -240,7 +240,7 @@ class ResumableFileDownloader(
             saveCheckpoint()
             if (written < checkpoint.totalBytes) {
                 return Attempt.Finished(
-                    TransferResult.ConnectionLost(IOException("Unexpected end of file"))
+                    TransferResult.ConnectionLost(IOException("Unexpected end of file")),
                 )
             }
             return Attempt.Finished(TransferResult.Completed)

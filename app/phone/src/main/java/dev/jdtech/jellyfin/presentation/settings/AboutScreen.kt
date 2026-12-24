@@ -140,7 +140,7 @@ fun AboutScreen(navigateBack: () -> Unit) {
                             Spacer(Modifier.height(MaterialTheme.spacings.small))
                             Row(
                                 horizontalArrangement =
-                                    Arrangement.spacedBy(MaterialTheme.spacings.small)
+                                    Arrangement.spacedBy(MaterialTheme.spacings.small),
                             ) {
                                 LinkButton(
                                     icon = CoreR.drawable.ic_github,
@@ -172,7 +172,7 @@ private fun LinkButton(@DrawableRes icon: Int, url: String) {
             } catch (e: IllegalArgumentException) {
                 Toast.makeText(context, e.localizedMessage, Toast.LENGTH_SHORT).show()
             }
-        }
+        },
     ) {
         Icon(painter = painterResource(icon), contentDescription = null)
     }

@@ -15,6 +15,8 @@ import dev.jdtech.jellyfin.models.PARTIAL_DOWNLOAD_SUFFIX
 import dev.jdtech.jellyfin.models.indexFileOf
 import java.io.File
 import java.io.IOException
+import java.io.InterruptedIOException
+import kotlinx.coroutines.runBlocking
 import timber.log.Timber
 
 /** The player needs a part that is not downloaded yet, and the server is not available. */
@@ -100,7 +102,16 @@ private constructor(
     /** There is no server in offline mode, the partial file is used to identify the video then. */
     private fun Uri.isLocalPath() = scheme == null
 
-    private fun findLocal(media: Media, position: Long): LocalBytes? {
+    private fun findLocal(media: Media, position: Long): LocalBytes? =
+        try {
+            runBlocking { queryLocal(media, position) }
+        } catch (e: InterruptedException) {
+            // The player interrupts this thread when it doesn't need the data anymore
+            Thread.currentThread().interrupt()
+            throw InterruptedIOException(e.message)
+        }
+
+    private suspend fun queryLocal(media: Media, position: Long): LocalBytes? {
         val download =
             database.getDownloadsBySourceId(media.sourceId).firstOrNull {
                 it.type == DownloadType.VIDEO

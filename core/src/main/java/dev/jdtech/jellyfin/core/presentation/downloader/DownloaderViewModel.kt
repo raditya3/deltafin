@@ -36,7 +36,7 @@ class DownloaderViewModel @Inject constructor(private val downloader: Downloader
         val sourceId = observedSourceId ?: item.sources.first().id
         viewModelScope.launch {
             _state.emit(
-                _state.value.copy(status = DownloadManager.STATUS_PENDING, errorText = null)
+                _state.value.copy(status = DownloadManager.STATUS_PENDING, errorText = null),
             )
             val errorText =
                 downloader.downloadItem(
@@ -49,7 +49,7 @@ class DownloaderViewModel @Inject constructor(private val downloader: Downloader
             } else {
                 stopObserving()
                 _state.emit(
-                    DownloaderState(status = DownloadManager.STATUS_FAILED, errorText = errorText)
+                    DownloaderState(status = DownloadManager.STATUS_FAILED, errorText = errorText),
                 )
             }
         }
@@ -108,7 +108,7 @@ class DownloaderViewModel @Inject constructor(private val downloader: Downloader
                             canStartNow = download.canStartNow,
                             canPause = download.canPause,
                             canResume = download.canResume,
-                        )
+                        ),
                     )
                 }
             observedSourceId = null

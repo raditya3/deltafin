@@ -6,6 +6,8 @@ Deltafin is a third-party Android application for Jellyfin that provides a nativ
 
 It is a fork of [Findroid](https://github.com/jarnedemeulemeester/findroid) by [Jarne Demeulemeester](https://github.com/jarnedemeulemeester), with features of its own. Most of this app is the work of Jarne and the other Findroid contributors. See [Credits](#credits).
 
+Deltafin requires Jellyfin server version 12.0 or higher.
+
 **Deltafin is not affiliated with or supported by the Findroid project.** Please report problems with this app [here](https://github.com/raditya3/deltafin/issues), not to Findroid.
 
 ## What is different from Findroid
@@ -30,7 +32,7 @@ These screenshots are from Findroid.
 ## Features
 - Completely native interface
 - Supported media items: movies, series, seasons, episodes 
-  - Direct play only, (no transcoding)
+  - Direct play only (server-side transcoding is planned)
 - Offline playback / downloads
 - ExoPlayer
   - Video codecs: H.263, H.264, H.265, VP8, VP9, AV1 
@@ -49,15 +51,10 @@ These screenshots are from Findroid.
 - Media chapters
   - Timeline markers
   - Chapter navigation gestures
-- Trickplay (requires Jellyfin 10.9 or higher)
-- Media segments (requires Jellyfin 10.10 or higher)
+- Trickplay
+- Media segments
   - Skip button
   - Auto skip
-
-## Planned features
-- Android TV
-- Websocket connection (Syncplay)
-- Chromecast support
 
 ## Releases
 Every change on `main` is built and added to [Releases](https://github.com/raditya3/deltafin/releases) automatically, if the formatting check, the unit tests and the debug builds pass. Changes to only documents or pictures don't make a release.

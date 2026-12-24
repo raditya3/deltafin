@@ -45,7 +45,7 @@ suspend fun MediaSourceInfo.toFindroidSource(
             MediaProtocol.FILE -> {
                 try {
                     if (includePath) jellyfinRepository.getStreamUrl(itemId, id.orEmpty()) else ""
-                } catch (e: Exception) {
+                } catch (_: Exception) {
                     ""
                 }
             }
@@ -63,7 +63,9 @@ suspend fun MediaSourceInfo.toFindroidSource(
     )
 }
 
-fun FindroidSourceDto.toFindroidSource(serverDatabaseDao: ServerDatabaseDao): FindroidSource {
+suspend fun FindroidSourceDto.toFindroidSource(
+    serverDatabaseDao: ServerDatabaseDao,
+): FindroidSource {
     val download =
         if (path.endsWith(PARTIAL_DOWNLOAD_SUFFIX)) {
             serverDatabaseDao.getDownloadsBySourceId(id).firstOrNull {

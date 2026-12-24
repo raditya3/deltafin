@@ -107,7 +107,11 @@ class DownloaderImpl(
         scheduler.startNow()
     }
 
-    private fun queueItem(item: FindroidItem, sourceId: String, storageIndex: Int): UiText? {
+    private suspend fun queueItem(
+        item: FindroidItem,
+        sourceId: String,
+        storageIndex: Int,
+    ): UiText? {
         val existingPath = database.getSource(sourceId)?.path
         if (existingPath != null && !existingPath.endsWith(PARTIAL_DOWNLOAD_SUFFIX)) {
             // Already downloaded
@@ -184,7 +188,7 @@ class DownloaderImpl(
     }
 
     /** A failed download of an older version of the app has to start over. */
-    private fun removeLegacyDownload(sourceId: String) {
+    private suspend fun removeLegacyDownload(sourceId: String) {
         val source = database.getSource(sourceId) ?: return
         if (!source.path.endsWith(PARTIAL_DOWNLOAD_SUFFIX)) return
         for (mediaStream in database.getMediaStreamsBySourceId(sourceId)) {
@@ -350,11 +354,11 @@ class DownloaderImpl(
             val status = cursor.getInt(cursor.getColumnIndexOrThrow(DownloadManager.COLUMN_STATUS))
             val totalBytes =
                 cursor.getLong(
-                    cursor.getColumnIndexOrThrow(DownloadManager.COLUMN_TOTAL_SIZE_BYTES)
+                    cursor.getColumnIndexOrThrow(DownloadManager.COLUMN_TOTAL_SIZE_BYTES),
                 )
             val downloadedBytes =
                 cursor.getLong(
-                    cursor.getColumnIndexOrThrow(DownloadManager.COLUMN_BYTES_DOWNLOADED_SO_FAR)
+                    cursor.getColumnIndexOrThrow(DownloadManager.COLUMN_BYTES_DOWNLOADED_SO_FAR),
                 )
             return DownloadProgress(
                 // The file still has to be renamed by the DownloadReceiver
@@ -362,7 +366,8 @@ class DownloaderImpl(
                     if (status == DownloadManager.STATUS_SUCCESSFUL) DownloadManager.STATUS_RUNNING
                     else status,
                 progress =
-                    if (totalBytes > 0) downloadedBytes.toDouble().div(totalBytes).toFloat() else 0f,
+                    if (totalBytes > 0) downloadedBytes.toDouble().div(totalBytes).toFloat()
+                    else 0f,
             )
         }
     }

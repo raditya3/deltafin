@@ -13,6 +13,7 @@ import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.SupervisorJob
 import kotlinx.coroutines.launch
+import kotlinx.coroutines.runBlocking
 import timber.log.Timber
 
 /**
@@ -50,17 +51,19 @@ constructor(
             context.getExternalFilesDirs(null).filterNotNull().map { File(it, "downloads") }
         for (directory in videoDirectories) {
             deleteUnknownVideoFiles(directory) { itemId, sourceId ->
-                val source = database.getSource(sourceId)
+                val source = runBlocking { database.getSource(sourceId) }
                 // It could have been downloaded again to another storage
                 source != null &&
                     File(source.path).parentFile?.canonicalFile == directory.canonicalFile &&
-                    database.isItemStored(itemId)
+                    isItemStored(itemId)
             }
         }
         for (name in listOf("images", "trickplay")) {
-            deleteUnknownItemFiles(File(context.filesDir, name), database::isItemStored)
+            deleteUnknownItemFiles(File(context.filesDir, name), ::isItemStored)
         }
     }
+
+    private fun isItemStored(id: UUID) = runBlocking { database.isItemStored(id) }
 }
 
 /** The names of all files of a video start with the ids of its item and source. */

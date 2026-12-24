@@ -46,7 +46,7 @@ constructor(
                         videoMetadata = videoMetadata,
                         actors = actors,
                         displayExtraInfo = displayExtraInfo,
-                    )
+                    ),
                 )
             } catch (e: Exception) {
                 _state.emit(_state.value.copy(error = e))
@@ -56,7 +56,10 @@ constructor(
 
     private suspend fun getActors(item: FindroidEpisode): List<FindroidItemPerson> {
         return withContext(Dispatchers.Default) {
-            item.people.filter { it.type == PersonKind.ACTOR }
+            item.people
+                .filter { it.type == PersonKind.ACTOR }
+                // Jellyfin 12+ returns a person once per role, keep one card per role
+                .distinctBy { it.id to it.role }
         }
     }
 

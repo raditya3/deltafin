@@ -169,7 +169,7 @@ class ResumableFileDownloaderTest {
             MockResponse.Builder()
                 .setHeader("Content-Type", "text/html; charset=utf-8")
                 .body("<html>Log in to continue</html>")
-                .build()
+                .build(),
         )
 
         val result = download(TransferPosition(1000, content.size.toLong(), LAST_MODIFIED))

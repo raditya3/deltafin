@@ -1,8 +1,8 @@
 package dev.jdtech.jellyfin.models
 
-import androidx.room.Entity
-import androidx.room.Index
-import androidx.room.PrimaryKey
+import androidx.room3.Entity
+import androidx.room3.Index
+import androidx.room3.PrimaryKey
 import java.util.UUID
 
 /** The parts of a download. They are processed in the order in which they are declared here. */

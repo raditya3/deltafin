@@ -1,12 +1,12 @@
 package dev.jdtech.jellyfin.database
 
-import androidx.room.Dao
-import androidx.room.Insert
-import androidx.room.OnConflictStrategy
-import androidx.room.Query
-import androidx.room.Transaction
-import androidx.room.Update
-import androidx.room.Upsert
+import androidx.room3.Dao
+import androidx.room3.Insert
+import androidx.room3.OnConflictStrategy
+import androidx.room3.Query
+import androidx.room3.Transaction
+import androidx.room3.Update
+import androidx.room3.Upsert
 import dev.jdtech.jellyfin.models.DownloadDto
 import dev.jdtech.jellyfin.models.DownloadError
 import dev.jdtech.jellyfin.models.DownloadState
@@ -24,215 +24,209 @@ import dev.jdtech.jellyfin.models.ServerAddress
 import dev.jdtech.jellyfin.models.ServerWithAddressAndUser
 import dev.jdtech.jellyfin.models.ServerWithAddresses
 import dev.jdtech.jellyfin.models.ServerWithAddressesAndUsers
-import dev.jdtech.jellyfin.models.ServerWithUsers
 import dev.jdtech.jellyfin.models.User
 import java.util.UUID
 import kotlinx.coroutines.flow.Flow
 
 @Dao
 interface ServerDatabaseDao {
-    @Insert(onConflict = OnConflictStrategy.REPLACE) fun insertServer(server: Server)
+    @Insert(onConflict = OnConflictStrategy.REPLACE) suspend fun insertServer(server: Server)
 
-    @Insert(onConflict = OnConflictStrategy.REPLACE) fun insertServerAddress(address: ServerAddress)
+    @Insert(onConflict = OnConflictStrategy.REPLACE)
+    suspend fun insertServerAddress(address: ServerAddress)
 
-    @Insert(onConflict = OnConflictStrategy.REPLACE) fun insertUser(user: User)
+    @Insert(onConflict = OnConflictStrategy.REPLACE) suspend fun insertUser(user: User)
 
-    @Update fun update(server: Server)
+    @Update suspend fun updateServer(server: Server)
 
-    @Query("SELECT * FROM servers WHERE id = :id") fun get(id: String): Server?
+    @Query("SELECT * FROM servers WHERE id = :id") suspend fun getServer(id: String): Server?
 
-    @Query("SELECT * FROM users WHERE id = :id") fun getUser(id: UUID): User?
+    @Query("SELECT * FROM users WHERE id = :id") suspend fun getUser(id: UUID): User?
 
     @Transaction
     @Query("SELECT * FROM servers WHERE id = :id")
-    fun getServerWithAddresses(id: String): ServerWithAddresses
+    suspend fun getServerWithAddresses(id: String): ServerWithAddresses
 
-    @Query("SELECT * FROM serverAddresses WHERE id = :id") fun getAddress(id: UUID): ServerAddress
+    @Query("SELECT * FROM serverAddresses WHERE id = :id")
+    suspend fun getAddress(id: UUID): ServerAddress
 
     @Query("SELECT * FROM users WHERE serverId = :serverId")
-    fun getUsers(serverId: String): List<User>
+    suspend fun getUsers(serverId: String): List<User>
 
     @Transaction
     @Query("SELECT * FROM servers WHERE id = :id")
-    fun getServerWithUsers(id: String): ServerWithUsers
+    suspend fun getServerWithAddressesAndUsers(id: String): ServerWithAddressesAndUsers?
 
     @Transaction
     @Query("SELECT * FROM servers WHERE id = :id")
-    fun getServerWithAddressesAndUsers(id: String): ServerWithAddressesAndUsers?
-
-    @Transaction
-    @Query("SELECT * FROM servers WHERE id = :id")
-    fun getServerWithAddressAndUser(id: String): ServerWithAddressAndUser?
+    suspend fun getServerWithAddressAndUser(id: String): ServerWithAddressAndUser?
 
     @Transaction
     @Query("SELECT * FROM servers")
-    fun getServersWithAddresses(): List<ServerWithAddresses>
+    suspend fun getServersWithAddresses(): List<ServerWithAddresses>
 
-    @Query("DELETE FROM servers") fun clear()
+    @Query("SELECT * FROM servers") suspend fun getServers(): List<Server>
 
-    @Query("SELECT * FROM servers") fun getAllServersSync(): List<Server>
+    @Query("SELECT COUNT(*) FROM servers") suspend fun getServersCount(): Int
 
-    @Query("SELECT COUNT(*) FROM servers") fun getServersCount(): Int
+    @Query("SELECT COUNT(*) FROM servers") fun observeServersCount(): Flow<Int>
 
-    @Query("DELETE FROM servers WHERE id = :id") fun delete(id: String)
+    @Query("SELECT * FROM servers WHERE id = :id") fun observeServer(id: String): Flow<Server?>
 
-    @Query("DELETE FROM users WHERE id = :id") fun deleteUser(id: UUID)
+    @Query("SELECT currentUserId FROM servers WHERE id = :id")
+    fun observeServerCurrentUserId(id: String): Flow<UUID?>
 
-    @Query("DELETE FROM serverAddresses WHERE id = :id") fun deleteServerAddress(id: UUID)
+    @Query("DELETE FROM servers WHERE id = :id") suspend fun deleteServer(id: String)
+
+    @Query("DELETE FROM users WHERE id = :id") suspend fun deleteUser(id: UUID)
+
+    @Query("DELETE FROM serverAddresses WHERE id = :id") suspend fun deleteServerAddress(id: UUID)
 
     @Query("UPDATE servers SET currentUserId = :userId WHERE id = :serverId")
-    fun updateServerCurrentUser(serverId: String, userId: UUID)
+    suspend fun updateServerCurrentUser(serverId: String, userId: UUID)
 
     @Query(
-        "SELECT * FROM users WHERE id = (SELECT currentUserId FROM servers WHERE id = :serverId)"
+        "SELECT * FROM users WHERE id = (SELECT currentUserId FROM servers WHERE id = :serverId)",
     )
-    fun getServerCurrentUser(serverId: String): User?
+    suspend fun getServerCurrentUser(serverId: String): User?
 
     @Query(
-        "SELECT * FROM serverAddresses WHERE id = (SELECT currentServerAddressId FROM servers WHERE id = :serverId)"
+        "SELECT * FROM serverAddresses WHERE id = (SELECT currentServerAddressId FROM servers WHERE id = :serverId)",
     )
-    fun getServerCurrentAddress(serverId: String): ServerAddress?
+    suspend fun getServerCurrentAddress(serverId: String): ServerAddress?
 
-    @Insert(onConflict = OnConflictStrategy.IGNORE) fun insertMovie(movie: FindroidMovieDto)
-
-    @Insert(onConflict = OnConflictStrategy.REPLACE) fun insertSource(source: FindroidSourceDto)
-
-    @Query("SELECT * FROM movies WHERE id = :id") fun getMovie(id: UUID): FindroidMovieDto
-
-    @Query("SELECT * FROM movies WHERE id = :id") fun findMovie(id: UUID): FindroidMovieDto?
-
-    @Query(
-        "SELECT * FROM movies JOIN sources ON movies.id = sources.itemId ORDER BY movies.name ASC"
-    )
-    fun getMoviesAndSources(): Map<FindroidMovieDto, List<FindroidSourceDto>>
-
-    @Query("SELECT * FROM sources WHERE itemId = :itemId")
-    fun getSources(itemId: UUID): List<FindroidSourceDto>
+    @Query("SELECT * FROM movies WHERE id = :id") suspend fun findMovie(id: UUID): FindroidMovieDto?
 
     /** Movies, shows, seasons and episodes. */
     @Query(
-        "SELECT EXISTS(SELECT 1 FROM movies WHERE id = :id UNION ALL SELECT 1 FROM shows WHERE id = :id UNION ALL SELECT 1 FROM seasons WHERE id = :id UNION ALL SELECT 1 FROM episodes WHERE id = :id)"
+        "SELECT EXISTS(SELECT 1 FROM movies WHERE id = :id UNION ALL SELECT 1 FROM shows WHERE id = :id UNION ALL SELECT 1 FROM seasons WHERE id = :id UNION ALL SELECT 1 FROM episodes WHERE id = :id)",
     )
-    fun isItemStored(id: UUID): Boolean
+    suspend fun isItemStored(id: UUID): Boolean
 
-    @Query("SELECT * FROM sources WHERE id = :id") fun getSource(id: String): FindroidSourceDto?
+    @Query("SELECT * FROM sources WHERE id = :id")
+    suspend fun getSource(id: String): FindroidSourceDto?
 
-    @Query("SELECT * FROM sources WHERE downloadId = :downloadId")
-    fun getSourceByDownloadId(downloadId: Long): FindroidSourceDto?
-
-    @Query("UPDATE sources SET downloadId = :downloadId WHERE id = :id")
-    fun setSourceDownloadId(id: String, downloadId: Long)
-
-    @Query("UPDATE sources SET path = :path WHERE id = :id")
-    fun setSourcePath(id: String, path: String)
-
-    @Query("DELETE FROM sources WHERE id = :id") fun deleteSource(id: String)
-
-    @Query("DELETE FROM movies WHERE id = :id") fun deleteMovie(id: UUID)
-
-    @Query(
-        "UPDATE userdata SET playbackPositionTicks = :playbackPositionTicks WHERE itemId = :itemId AND userid = :userId"
-    )
-    fun setPlaybackPositionTicks(itemId: UUID, userId: UUID, playbackPositionTicks: Long)
+    @Insert(onConflict = OnConflictStrategy.IGNORE) suspend fun insertMovie(movie: FindroidMovieDto)
 
     @Insert(onConflict = OnConflictStrategy.REPLACE)
-    fun insertMediaStream(mediaStream: FindroidMediaStreamDto)
+    suspend fun insertSource(source: FindroidSourceDto)
+
+    @Query("SELECT * FROM movies WHERE id = :id") suspend fun getMovie(id: UUID): FindroidMovieDto
+
+    @Query("SELECT * FROM sources WHERE itemId = :itemId")
+    suspend fun getSources(itemId: UUID): List<FindroidSourceDto>
+
+    @Query("SELECT * FROM sources WHERE downloadId = :downloadId")
+    suspend fun getSourceByDownloadId(downloadId: Long): FindroidSourceDto?
+
+    @Query("UPDATE sources SET path = :path WHERE id = :id")
+    suspend fun setSourcePath(id: String, path: String)
+
+    @Query("DELETE FROM sources WHERE id = :id") suspend fun deleteSource(id: String)
+
+    @Query("DELETE FROM movies WHERE id = :id") suspend fun deleteMovie(id: UUID)
+
+    @Query(
+        "UPDATE userdata SET playbackPositionTicks = :playbackPositionTicks WHERE itemId = :itemId AND userid = :userId",
+    )
+    suspend fun setPlaybackPositionTicks(itemId: UUID, userId: UUID, playbackPositionTicks: Long)
+
+    @Insert(onConflict = OnConflictStrategy.REPLACE)
+    suspend fun insertMediaStream(mediaStream: FindroidMediaStreamDto)
 
     @Query("SELECT * FROM mediastreams WHERE sourceId = :sourceId")
-    fun getMediaStreamsBySourceId(sourceId: String): List<FindroidMediaStreamDto>
+    suspend fun getMediaStreamsBySourceId(sourceId: String): List<FindroidMediaStreamDto>
 
     @Query("SELECT * FROM mediastreams WHERE downloadId = :downloadId")
-    fun getMediaStreamByDownloadId(downloadId: Long): FindroidMediaStreamDto?
+    suspend fun getMediaStreamByDownloadId(downloadId: Long): FindroidMediaStreamDto?
 
     @Query("UPDATE mediastreams SET downloadId = :downloadId WHERE id = :id")
-    fun setMediaStreamDownloadId(id: UUID, downloadId: Long)
+    suspend fun setMediaStreamDownloadId(id: UUID, downloadId: Long)
 
     @Query("UPDATE mediastreams SET path = :path WHERE id = :id")
-    fun setMediaStreamPath(id: UUID, path: String)
+    suspend fun setMediaStreamPath(id: UUID, path: String)
 
-    @Query("DELETE FROM mediastreams WHERE id = :id") fun deleteMediaStream(id: UUID)
+    @Query("DELETE FROM mediastreams WHERE id = :id") suspend fun deleteMediaStream(id: UUID)
 
     @Query("DELETE FROM mediastreams WHERE sourceId = :sourceId")
-    fun deleteMediaStreamsBySourceId(sourceId: String)
+    suspend fun deleteMediaStreamsBySourceId(sourceId: String)
 
     @Query("UPDATE userdata SET played = :played WHERE userId = :userId AND itemId = :itemId")
-    fun setPlayed(userId: UUID, itemId: UUID, played: Boolean)
+    suspend fun setPlayed(userId: UUID, itemId: UUID, played: Boolean)
 
     @Query("UPDATE userdata SET favorite = :favorite WHERE userId = :userId AND itemId = :itemId")
-    fun setFavorite(userId: UUID, itemId: UUID, favorite: Boolean)
+    suspend fun setFavorite(userId: UUID, itemId: UUID, favorite: Boolean)
 
-    @Query("SELECT * FROM movies ORDER BY name ASC") fun getMovies(): List<FindroidMovieDto>
+    @Query("SELECT * FROM movies ORDER BY name ASC") suspend fun getMovies(): List<FindroidMovieDto>
 
     @Query("SELECT * FROM movies WHERE serverId = :serverId ORDER BY name ASC")
-    fun getMoviesByServerId(serverId: String): List<FindroidMovieDto>
+    suspend fun getMoviesByServerId(serverId: String): List<FindroidMovieDto>
 
-    @Insert(onConflict = OnConflictStrategy.IGNORE) fun insertShow(show: FindroidShowDto)
+    @Insert(onConflict = OnConflictStrategy.IGNORE) suspend fun insertShow(show: FindroidShowDto)
 
-    @Upsert fun upsertShow(show: FindroidShowDto)
+    @Upsert suspend fun upsertShow(show: FindroidShowDto)
 
-    @Query("SELECT * FROM shows WHERE id = :id") fun getShow(id: UUID): FindroidShowDto
+    @Query("SELECT * FROM shows WHERE id = :id") suspend fun getShow(id: UUID): FindroidShowDto
 
-    @Query("SELECT * FROM shows ORDER BY name ASC") fun getShows(): List<FindroidShowDto>
+    @Query("SELECT * FROM shows ORDER BY name ASC") suspend fun getShows(): List<FindroidShowDto>
 
     @Query("SELECT * FROM shows WHERE serverId = :serverId ORDER BY name ASC")
-    fun getShowsByServerId(serverId: String): List<FindroidShowDto>
+    suspend fun getShowsByServerId(serverId: String): List<FindroidShowDto>
 
-    @Query("DELETE FROM shows WHERE id = :id") fun deleteShow(id: UUID)
+    @Query("DELETE FROM shows WHERE id = :id") suspend fun deleteShow(id: UUID)
 
-    @Insert(onConflict = OnConflictStrategy.IGNORE) fun insertSeason(show: FindroidSeasonDto)
+    @Insert(onConflict = OnConflictStrategy.IGNORE)
+    suspend fun insertSeason(show: FindroidSeasonDto)
 
-    @Upsert fun upsertSeason(season: FindroidSeasonDto)
+    @Upsert suspend fun upsertSeason(season: FindroidSeasonDto)
 
-    @Query("SELECT * FROM seasons WHERE id = :id") fun getSeason(id: UUID): FindroidSeasonDto
+    @Query("SELECT * FROM seasons WHERE id = :id")
+    suspend fun getSeason(id: UUID): FindroidSeasonDto
 
     @Query("SELECT * FROM seasons WHERE seriesId = :seriesId ORDER BY indexNumber ASC")
-    fun getSeasonsByShowId(seriesId: UUID): List<FindroidSeasonDto>
+    suspend fun getSeasonsByShowId(seriesId: UUID): List<FindroidSeasonDto>
 
-    @Query("DELETE FROM seasons WHERE id = :id") fun deleteSeason(id: UUID)
+    @Query("DELETE FROM seasons WHERE id = :id") suspend fun deleteSeason(id: UUID)
 
-    @Insert(onConflict = OnConflictStrategy.IGNORE) fun insertEpisode(episode: FindroidEpisodeDto)
+    @Insert(onConflict = OnConflictStrategy.IGNORE)
+    suspend fun insertEpisode(episode: FindroidEpisodeDto)
 
-    @Query("SELECT * FROM episodes WHERE id = :id") fun getEpisode(id: UUID): FindroidEpisodeDto
+    @Query("SELECT * FROM episodes WHERE id = :id")
+    suspend fun getEpisode(id: UUID): FindroidEpisodeDto
 
-    @Query("SELECT * FROM episodes WHERE id = :id") fun findEpisode(id: UUID): FindroidEpisodeDto?
+    @Query("SELECT * FROM episodes WHERE id = :id")
+    suspend fun findEpisode(id: UUID): FindroidEpisodeDto?
 
     @Query(
-        "SELECT * FROM episodes WHERE seriesId = :seriesId ORDER BY parentIndexNumber ASC, indexNumber ASC"
+        "SELECT * FROM episodes WHERE seriesId = :seriesId ORDER BY parentIndexNumber ASC, indexNumber ASC",
     )
-    fun getEpisodesByShowId(seriesId: UUID): List<FindroidEpisodeDto>
+    suspend fun getEpisodesByShowId(seriesId: UUID): List<FindroidEpisodeDto>
 
     @Query("SELECT * FROM episodes WHERE seasonId = :seasonId ORDER BY indexNumber ASC")
-    fun getEpisodesBySeasonId(seasonId: UUID): List<FindroidEpisodeDto>
+    suspend fun getEpisodesBySeasonId(seasonId: UUID): List<FindroidEpisodeDto>
 
     @Query(
-        "SELECT * FROM episodes WHERE serverId = :serverId ORDER BY seriesName ASC, parentIndexNumber ASC, indexNumber ASC"
+        "SELECT * FROM episodes WHERE serverId = :serverId ORDER BY seriesName ASC, parentIndexNumber ASC, indexNumber ASC",
     )
-    fun getEpisodesByServerId(serverId: String): List<FindroidEpisodeDto>
+    suspend fun getEpisodesByServerId(serverId: String): List<FindroidEpisodeDto>
 
-    @Query(
-        "SELECT episodes.id, episodes.serverId, episodes.seasonId, episodes.seriesId, episodes.name, episodes.seriesName, episodes.overview, episodes.indexNumber, episodes.indexNumberEnd, episodes.parentIndexNumber, episodes.runtimeTicks, episodes.premiereDate, episodes.communityRating, episodes.chapters FROM episodes INNER JOIN userdata ON episodes.id = userdata.itemId WHERE serverId = :serverId AND playbackPositionTicks > 0 ORDER BY episodes.parentIndexNumber ASC, episodes.indexNumber ASC"
-    )
-    fun getEpisodeResumeItems(serverId: String): List<FindroidEpisodeDto>
+    @Query("DELETE FROM episodes WHERE id = :id") suspend fun deleteEpisode(id: UUID)
 
-    @Query("DELETE FROM episodes WHERE id = :id") fun deleteEpisode(id: UUID)
-
-    @Query("DELETE FROM episodes WHERE seasonId = :seasonId")
-    fun deleteEpisodesBySeasonId(seasonId: UUID)
-
-    @Insert(onConflict = OnConflictStrategy.REPLACE) fun insertSegment(segment: FindroidSegmentDto)
+    @Insert(onConflict = OnConflictStrategy.REPLACE)
+    suspend fun insertSegment(segment: FindroidSegmentDto)
 
     @Query("SELECT * FROM segments WHERE itemId = :itemId")
-    fun getSegments(itemId: UUID): List<FindroidSegmentDto>
+    suspend fun getSegments(itemId: UUID): List<FindroidSegmentDto>
 
-    @Query("SELECT * FROM seasons") fun getSeasons(): List<FindroidSeasonDto>
+    @Query("SELECT * FROM seasons") suspend fun getSeasons(): List<FindroidSeasonDto>
 
-    @Query("SELECT * FROM episodes") fun getEpisodes(): List<FindroidEpisodeDto>
+    @Query("SELECT * FROM episodes") suspend fun getEpisodes(): List<FindroidEpisodeDto>
 
     @Query("SELECT * FROM userdata WHERE itemId = :itemId AND userId = :userId")
-    fun getUserData(itemId: UUID, userId: UUID): FindroidUserDataDto?
+    suspend fun getUserData(itemId: UUID, userId: UUID): FindroidUserDataDto?
 
     @Transaction
-    fun getUserDataOrCreateNew(itemId: UUID, userId: UUID): FindroidUserDataDto {
+    suspend fun getUserDataOrCreateNew(itemId: UUID, userId: UUID): FindroidUserDataDto {
         var userData = getUserData(itemId, userId)
 
         // Create user data when there is none
@@ -252,91 +246,96 @@ interface ServerDatabaseDao {
     }
 
     @Insert(onConflict = OnConflictStrategy.REPLACE)
-    fun insertUserData(userData: FindroidUserDataDto)
+    suspend fun insertUserData(userData: FindroidUserDataDto)
 
-    @Query("DELETE FROM userdata WHERE itemId = :itemId") fun deleteUserData(itemId: UUID)
+    @Query("DELETE FROM userdata WHERE itemId = :itemId") suspend fun deleteUserData(itemId: UUID)
 
     @Query("SELECT * FROM userdata WHERE userId = :userId AND itemId = :itemId AND toBeSynced = 1")
-    fun getUserDataToBeSynced(userId: UUID, itemId: UUID): FindroidUserDataDto?
+    suspend fun getUserDataToBeSynced(userId: UUID, itemId: UUID): FindroidUserDataDto?
 
     @Query(
-        "UPDATE userdata SET toBeSynced = :toBeSynced WHERE itemId = :itemId AND userId = :userId"
+        "UPDATE userdata SET toBeSynced = :toBeSynced WHERE itemId = :itemId AND userId = :userId",
     )
-    fun setUserDataToBeSynced(userId: UUID, itemId: UUID, toBeSynced: Boolean)
+    suspend fun setUserDataToBeSynced(userId: UUID, itemId: UUID, toBeSynced: Boolean)
 
     @Query("SELECT * FROM movies WHERE serverId = :serverId AND name LIKE '%' || :name || '%'")
-    fun searchMovies(serverId: String, name: String): List<FindroidMovieDto>
+    suspend fun searchMovies(serverId: String, name: String): List<FindroidMovieDto>
 
     @Query("SELECT * FROM shows WHERE serverId = :serverId AND name LIKE '%' || :name || '%'")
-    fun searchShows(serverId: String, name: String): List<FindroidShowDto>
+    suspend fun searchShows(serverId: String, name: String): List<FindroidShowDto>
 
     @Query("SELECT * FROM episodes WHERE serverId = :serverId AND name LIKE '%' || :name || '%'")
-    fun searchEpisodes(serverId: String, name: String): List<FindroidEpisodeDto>
+    suspend fun searchEpisodes(serverId: String, name: String): List<FindroidEpisodeDto>
 
     @Insert(onConflict = OnConflictStrategy.REPLACE)
-    fun insertTrickplayInfo(trickplayInfoDto: FindroidTrickplayInfoDto)
+    suspend fun insertTrickplayInfo(trickplayInfoDto: FindroidTrickplayInfoDto)
 
     @Query("SELECT * FROM trickplayInfos WHERE sourceId = :sourceId")
-    fun getTrickplayInfo(sourceId: String): FindroidTrickplayInfoDto?
+    suspend fun getTrickplayInfo(sourceId: String): FindroidTrickplayInfoDto?
 
-    @Insert fun insertDownload(download: DownloadDto): Long
+    @Insert suspend fun insertDownload(download: DownloadDto): Long
 
-    @Query("SELECT * FROM downloads WHERE id = :id") fun getDownload(id: Long): DownloadDto?
+    @Query("SELECT * FROM downloads WHERE id = :id") suspend fun getDownload(id: Long): DownloadDto?
 
     @Query("SELECT * FROM downloads WHERE sourceId = :sourceId")
-    fun getDownloadsBySourceId(sourceId: String): List<DownloadDto>
+    suspend fun getDownloadsBySourceId(sourceId: String): List<DownloadDto>
 
     @Query("SELECT * FROM downloads WHERE state NOT IN ('PAUSED', 'FAILED')")
-    fun getUnfinishedDownloads(): List<DownloadDto>
+    suspend fun getUnfinishedDownloads(): List<DownloadDto>
 
     @Query("SELECT * FROM downloads WHERE sourceId = :sourceId AND type = 'VIDEO' LIMIT 1")
     fun observeVideoDownload(sourceId: String): Flow<DownloadDto?>
 
     @Query("UPDATE downloads SET state = :state WHERE id = :id")
-    fun setDownloadState(id: Long, state: DownloadState)
+    suspend fun setDownloadState(id: Long, state: DownloadState)
 
     /** Returns 0 when the download has been removed or paused in the meantime. */
     @Query(
-        "UPDATE downloads SET state = 'RUNNING' WHERE id = :id AND state NOT IN ('PAUSED', 'FAILED')"
+        "UPDATE downloads SET state = 'RUNNING' WHERE id = :id AND state NOT IN ('PAUSED', 'FAILED')",
     )
-    fun startDownload(id: Long): Int
+    suspend fun startDownload(id: Long): Int
 
     @Query("UPDATE downloads SET state = 'PAUSED' WHERE sourceId = :sourceId AND state != 'FAILED'")
-    fun pauseDownloads(sourceId: String)
+    suspend fun pauseDownloads(sourceId: String)
 
     @Query("UPDATE downloads SET state = 'QUEUED' WHERE sourceId = :sourceId AND state = 'PAUSED'")
-    fun resumeDownloads(sourceId: String)
+    suspend fun resumeDownloads(sourceId: String)
 
     @Query("UPDATE downloads SET state = 'WAITING' WHERE state = 'RUNNING'")
-    fun setRunningDownloadsWaiting()
+    suspend fun setRunningDownloadsWaiting()
 
     @Query(
-        "UPDATE downloads SET downloadedBytes = :downloadedBytes, totalBytes = :totalBytes, validator = :validator, attempts = 0 WHERE id = :id"
+        "UPDATE downloads SET downloadedBytes = :downloadedBytes, totalBytes = :totalBytes, validator = :validator, attempts = 0 WHERE id = :id",
     )
-    fun setDownloadProgress(id: Long, downloadedBytes: Long, totalBytes: Long, validator: String?)
+    suspend fun setDownloadProgress(
+        id: Long,
+        downloadedBytes: Long,
+        totalBytes: Long,
+        validator: String?,
+    )
 
     @Query("UPDATE downloads SET attempts = attempts + 1 WHERE id = :id")
-    fun increaseDownloadAttempts(id: Long)
+    suspend fun increaseDownloadAttempts(id: Long)
 
     @Query("UPDATE downloads SET state = 'FAILED', error = :error WHERE sourceId = :sourceId")
-    fun failDownloads(sourceId: String, error: DownloadError)
+    suspend fun failDownloads(sourceId: String, error: DownloadError)
 
     @Query(
-        "UPDATE downloads SET state = 'QUEUED', error = NULL, attempts = 0 WHERE sourceId = :sourceId AND state = 'FAILED'"
+        "UPDATE downloads SET state = 'QUEUED', error = NULL, attempts = 0 WHERE sourceId = :sourceId AND state = 'FAILED'",
     )
-    fun requeueFailedDownloads(sourceId: String)
+    suspend fun requeueFailedDownloads(sourceId: String)
 
     @Query("UPDATE downloads SET url = :url WHERE sourceId = :sourceId AND type = 'VIDEO'")
-    fun setVideoDownloadUrl(sourceId: String, url: String)
+    suspend fun setVideoDownloadUrl(sourceId: String, url: String)
 
-    @Query("DELETE FROM downloads WHERE id = :id") fun deleteDownload(id: Long)
+    @Query("DELETE FROM downloads WHERE id = :id") suspend fun deleteDownload(id: Long)
 
     @Query("DELETE FROM downloads WHERE sourceId = :sourceId")
-    fun deleteDownloadsBySourceId(sourceId: String)
+    suspend fun deleteDownloadsBySourceId(sourceId: String)
 
     /** Stores everything that is needed to finish a download without the user. */
     @Transaction
-    fun insertDownloads(
+    suspend fun insertDownloads(
         source: FindroidSourceDto,
         userData: FindroidUserDataDto,
         downloads: List<DownloadDto>,
@@ -347,7 +346,7 @@ interface ServerDatabaseDao {
     }
 
     @Transaction
-    fun finishMetadataDownload(
+    suspend fun finishMetadataDownload(
         download: DownloadDto,
         videoUrl: String,
         subtitles: List<Pair<FindroidMediaStreamDto, DownloadDto>>,
@@ -362,7 +361,7 @@ interface ServerDatabaseDao {
 
     /** Points the source or media stream to its finished file. */
     @Transaction
-    fun finishFileDownload(download: DownloadDto, path: String) {
+    suspend fun finishFileDownload(download: DownloadDto, path: String) {
         val mediaStreamId = download.mediaStreamId
         if (mediaStreamId != null) {
             setMediaStreamPath(mediaStreamId, path)

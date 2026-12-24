@@ -62,7 +62,7 @@ fun DownloaderCard(
             DownloadManager.STATUS_PAUSED ->
                 stringResource(
                     if (state.waitText != null) CoreR.string.download_waiting
-                    else CoreR.string.download_paused
+                    else CoreR.string.download_paused,
                 )
             DownloadManager.STATUS_FAILED -> stringResource(CoreR.string.download_failed)
             else -> stringResource(CoreR.string.download_downloading)
@@ -147,7 +147,8 @@ fun DownloaderCard(
                             FilledTonalIconButton(onClick = onPauseClick) {
                                 Icon(
                                     painter = painterResource(CoreR.drawable.ic_pause),
-                                    contentDescription = stringResource(CoreR.string.download_pause),
+                                    contentDescription =
+                                        stringResource(CoreR.string.download_pause),
                                 )
                             }
                         }

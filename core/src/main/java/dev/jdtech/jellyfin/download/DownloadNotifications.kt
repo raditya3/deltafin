@@ -14,6 +14,7 @@ import dev.jdtech.jellyfin.models.DownloadDto
 import dev.jdtech.jellyfin.models.DownloadError
 import javax.inject.Inject
 import javax.inject.Singleton
+import kotlinx.coroutines.runBlocking
 import timber.log.Timber
 
 @get:StringRes
@@ -115,7 +116,7 @@ constructor(
     private fun createBuilder(icon: Int): NotificationCompat.Builder {
         val channelName = context.getString(CoreR.string.title_download)
         notificationManager.createNotificationChannel(
-            NotificationChannel(CHANNEL_ID, channelName, NotificationManager.IMPORTANCE_LOW)
+            NotificationChannel(CHANNEL_ID, channelName, NotificationManager.IMPORTANCE_LOW),
         )
         val launchIntent = context.packageManager.getLaunchIntentForPackage(context.packageName)
         return NotificationCompat.Builder(context, CHANNEL_ID)
@@ -125,7 +126,7 @@ constructor(
             .setContentIntent(
                 launchIntent?.let {
                     PendingIntent.getActivity(context, 0, it, PendingIntent.FLAG_IMMUTABLE)
-                }
+                },
             )
     }
 
@@ -138,8 +139,8 @@ constructor(
         }
     }
 
-    private fun getTitle(download: DownloadDto): String? {
-        return database.findMovie(download.itemId)?.name
+    private fun getTitle(download: DownloadDto): String? = runBlocking {
+        database.findMovie(download.itemId)?.name
             ?: database.findEpisode(download.itemId)?.let { episode ->
                 "${episode.seriesName} - " +
                     context.getString(

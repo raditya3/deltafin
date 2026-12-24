@@ -36,6 +36,7 @@ import kotlin.math.ceil
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.NonCancellable
+import kotlinx.coroutines.runBlocking
 import kotlinx.coroutines.withContext
 import okhttp3.OkHttpClient
 import org.jellyfin.sdk.api.client.exception.ApiClientException
@@ -100,7 +101,7 @@ constructor(
                                 it.id in skippedDownloads
                         }
                         .minWithOrNull(
-                            compareBy({ it.queuedAt }, { it.sourceId }, { it.type }, { it.id })
+                            compareBy({ it.queuedAt }, { it.sourceId }, { it.type }, { it.id }),
                         )
 
                 if (download == null) {
@@ -155,7 +156,7 @@ constructor(
                 type == DownloadType.SUBTITLE ||
                 type == DownloadType.TRICKPLAY
 
-    private fun drop(download: DownloadDto) {
+    private suspend fun drop(download: DownloadDto) {
         download.mediaStreamId?.let { database.deleteMediaStream(it) }
         download.path?.let { File(it).delete() }
         when (download.type) {
@@ -214,7 +215,7 @@ constructor(
      * The user can switch to another server or to offline mode while there are still downloads in
      * the queue, therefore the shared api can't be used here.
      */
-    private fun getSession(serverId: String, userId: UUID): Session? =
+    private suspend fun getSession(serverId: String, userId: UUID): Session? =
         sessions.getOrPut(serverId to userId) {
             val address = database.getServerCurrentAddress(serverId) ?: return@getOrPut null
             val user = database.getUser(userId) ?: return@getOrPut null
@@ -253,9 +254,9 @@ constructor(
         }
 
         try {
-            session.api.mediaSegmentsApi.getItemSegments(download.itemId).content.items.forEach {
+            session.api.mediaSegmentApi.getItemSegments(download.itemId).content.items.forEach {
                 database.insertSegment(
-                    it.toFindroidSegment().toFindroidSegmentsDto(download.itemId)
+                    it.toFindroidSegment().toFindroidSegmentsDto(download.itemId),
                 )
             }
         } catch (e: InvalidStatusException) {
@@ -418,7 +419,10 @@ constructor(
         return Step.Done
     }
 
-    private fun saveProgress(download: DownloadDto, position: TransferPosition) {
+    /**
+     * Blocks on purpose, the progress also has to be saved when the download is being cancelled.
+     */
+    private fun saveProgress(download: DownloadDto, position: TransferPosition) = runBlocking {
         database.setDownloadProgress(
             id = download.id,
             downloadedBytes = position.downloadedBytes,
@@ -442,7 +446,7 @@ constructor(
                 ceil(
                         trickplayInfo.thumbnailCount
                             .toDouble()
-                            .div(trickplayInfo.tileWidth * trickplayInfo.tileHeight)
+                            .div(trickplayInfo.tileWidth * trickplayInfo.tileHeight),
                     )
                     .toInt()
             val directory = trickplayDirectory(download)
@@ -452,7 +456,7 @@ constructor(
                 val file = File(directory, index.toString())
                 if (file.exists()) continue
                 val data =
-                    session.api.trickplayApi
+                    session.api.trickPlayApi
                         .getTrickplayTileImage(download.itemId, trickplayInfo.width, index)
                         .content
                 val partialFile = File(directory, "$index$PARTIAL_DOWNLOAD_SUFFIX")
@@ -462,7 +466,7 @@ constructor(
             }
 
             database.insertTrickplayInfo(
-                trickplayInfo.toFindroidTrickplayInfoDto(download.sourceId)
+                trickplayInfo.toFindroidTrickplayInfoDto(download.sourceId),
             )
         }
 

@@ -17,6 +17,7 @@ import javax.inject.Inject
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.asStateFlow
+import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.launch
 import timber.log.Timber
 
@@ -49,10 +50,10 @@ constructor(
                     loadServerName(serverId)
                 }
 
-                loadSuggestions()
-                loadResumeItems()
-                loadNextUpItems()
-                loadViews()
+                loadSection { loadSuggestions() }
+                loadSection { loadResumeItems() }
+                loadSection { loadNextUpItems() }
+                loadSection { loadViews() }
             } catch (e: Exception) {
                 _state.emit(_state.value.copy(error = e))
             }
@@ -60,8 +61,16 @@ constructor(
         }
     }
 
+    private suspend fun loadSection(load: suspend () -> Unit) {
+        try {
+            load()
+        } catch (e: Exception) {
+            _state.update { it.copy(error = it.error ?: e) }
+        }
+    }
+
     private suspend fun loadServerName(serverId: String) {
-        val server = database.get(serverId)
+        val server = database.getServer(serverId)
         if (server != null) {
             _state.emit(_state.value.copy(server = server))
         }
@@ -100,7 +109,7 @@ constructor(
                 null
             } else {
                 HomeItem.Section(
-                    HomeSection(uuidContinueWatching, uiTextContinueWatching, resumeItems)
+                    HomeSection(uuidContinueWatching, uiTextContinueWatching, resumeItems),
                 )
             }
 

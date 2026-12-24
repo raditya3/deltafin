@@ -29,6 +29,7 @@ import dev.jdtech.jellyfin.core.presentation.dummy.dummyEpisode
 import dev.jdtech.jellyfin.core.presentation.dummy.dummyMovie
 import dev.jdtech.jellyfin.models.FindroidEpisode
 import dev.jdtech.jellyfin.models.FindroidItem
+import dev.jdtech.jellyfin.models.FindroidSeason
 import dev.jdtech.jellyfin.presentation.theme.FindroidTheme
 import dev.jdtech.jellyfin.presentation.theme.spacings
 
@@ -38,6 +39,7 @@ fun ItemCard(
     direction: Direction,
     onClick: (FindroidItem) -> Unit,
     modifier: Modifier = Modifier,
+    showSeriesName: Boolean = false,
 ) {
     val width =
         when (direction) {
@@ -51,7 +53,7 @@ fun ItemCard(
             border =
                 ClickableSurfaceDefaults.border(
                     focusedBorder =
-                        Border(BorderStroke(4.dp, Color.White), shape = RoundedCornerShape(10.dp))
+                        Border(BorderStroke(4.dp, Color.White), shape = RoundedCornerShape(10.dp)),
                 ),
             scale = ClickableSurfaceScale.None,
         ) {
@@ -66,7 +68,7 @@ fun ItemCard(
                     Column(
                         modifier =
                             Modifier.align(Alignment.BottomStart)
-                                .padding(MaterialTheme.spacings.small)
+                                .padding(MaterialTheme.spacings.small),
                     ) {
                         Box(
                             modifier =
@@ -75,31 +77,43 @@ fun ItemCard(
                                         item.playbackPositionTicks
                                             .div(item.runtimeTicks.toFloat())
                                             .times(width - 16)
-                                            .dp
+                                            .dp,
                                     )
                                     .clip(MaterialTheme.shapes.extraSmall)
-                                    .background(MaterialTheme.colorScheme.primary)
+                                    .background(MaterialTheme.colorScheme.primary),
                         )
                     }
                 }
             }
         }
         Spacer(modifier = Modifier.height(MaterialTheme.spacings.small))
-        Text(
-            text = if (item is FindroidEpisode) item.seriesName else item.name,
-            style = MaterialTheme.typography.titleMedium,
-            maxLines = if (direction == Direction.HORIZONTAL) 1 else 2,
-            overflow = TextOverflow.Ellipsis,
-        )
-        if (item is FindroidEpisode) {
-            Text(
-                text =
+        val title =
+            when (item) {
+                is FindroidEpisode -> item.seriesName
+                is FindroidSeason -> if (showSeriesName) item.seriesName else item.name
+                else -> item.name
+            }
+        val subtitle =
+            when (item) {
+                is FindroidEpisode ->
                     stringResource(
                         id = R.string.episode_name_extended,
                         item.parentIndexNumber,
                         item.indexNumber,
                         item.name,
-                    ),
+                    )
+                is FindroidSeason -> if (showSeriesName) item.name else null
+                else -> null
+            }
+        Text(
+            text = title,
+            style = MaterialTheme.typography.titleMedium,
+            maxLines = if (direction == Direction.HORIZONTAL) 1 else 2,
+            overflow = TextOverflow.Ellipsis,
+        )
+        if (subtitle != null) {
+            Text(
+                text = subtitle,
                 style = MaterialTheme.typography.bodyMedium,
                 color = MaterialTheme.colorScheme.onBackground.copy(alpha = 0.6f),
                 maxLines = 1,

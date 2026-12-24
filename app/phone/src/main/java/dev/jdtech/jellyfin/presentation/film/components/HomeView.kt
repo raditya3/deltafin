@@ -51,8 +51,8 @@ fun HomeView(
                                 name = view.view.name,
                                 images = FindroidImages(),
                                 type = view.view.type,
-                            )
-                        )
+                            ),
+                        ),
                     )
                 },
                 modifier = Modifier.align(Alignment.CenterEnd),
@@ -72,6 +72,7 @@ fun HomeView(
                 ItemCard(
                     item = item,
                     direction = Direction.VERTICAL,
+                    showSeriesName = true,
                     onClick = { onAction(HomeAction.OnItemClick(item)) },
                 )
             }

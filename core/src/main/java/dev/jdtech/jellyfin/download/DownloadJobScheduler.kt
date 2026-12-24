@@ -56,7 +56,7 @@ constructor(@param:ApplicationContext private val context: Context) {
             .setExtras(
                 PersistableBundle().apply {
                     putString(DownloadJobService.KEY_SCHEDULE_ID, UUID.randomUUID().toString())
-                }
+                },
             )
             .build()
 

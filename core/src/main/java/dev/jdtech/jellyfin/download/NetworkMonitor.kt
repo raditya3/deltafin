@@ -32,32 +32,31 @@ data class NetworkStatus(
 class NetworkMonitor @Inject constructor(@param:ApplicationContext private val context: Context) {
     private val connectivityManager = context.getSystemService(ConnectivityManager::class.java)
 
-    val status: Flow<NetworkStatus> =
-        callbackFlow {
-                val callback =
-                    object : ConnectivityManager.NetworkCallback() {
-                        override fun onCapabilitiesChanged(
-                            network: Network,
-                            networkCapabilities: NetworkCapabilities,
-                        ) {
-                            trySend(networkCapabilities.toNetworkStatus())
-                        }
+    val status: Flow<NetworkStatus> = callbackFlow {
+        val callback =
+            object : ConnectivityManager.NetworkCallback() {
+                override fun onCapabilitiesChanged(
+                    network: Network,
+                    networkCapabilities: NetworkCapabilities,
+                ) {
+                    trySend(networkCapabilities.toNetworkStatus())
+                }
 
-                        override fun onLost(network: Network) {
-                            trySend(NetworkStatus(isConnected = false))
-                        }
-                    }
-                // The callback is not called when there is no network
-                trySend(
-                    connectivityManager
-                        .getNetworkCapabilities(connectivityManager.activeNetwork)
-                        .toNetworkStatus()
-                )
-                connectivityManager.registerDefaultNetworkCallback(callback)
-                awaitClose { connectivityManager.unregisterNetworkCallback(callback) }
+                override fun onLost(network: Network) {
+                    trySend(NetworkStatus(isConnected = false))
+                }
             }
-            .conflate()
-            .distinctUntilChanged()
+        // The callback is not called when there is no network
+        trySend(
+            connectivityManager
+                .getNetworkCapabilities(connectivityManager.activeNetwork)
+                .toNetworkStatus(),
+        )
+        connectivityManager.registerDefaultNetworkCallback(callback)
+        awaitClose { connectivityManager.unregisterNetworkCallback(callback) }
+    }
+        .conflate()
+        .distinctUntilChanged()
 
     private fun NetworkCapabilities?.toNetworkStatus(): NetworkStatus {
         if (this == null || !hasCapability(NetworkCapabilities.NET_CAPABILITY_INTERNET)) {

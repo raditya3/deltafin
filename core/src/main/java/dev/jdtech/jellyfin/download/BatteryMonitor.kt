@@ -20,24 +20,23 @@ class BatteryMonitor @Inject constructor(@param:ApplicationContext private val c
     private val filter = IntentFilter(Intent.ACTION_BATTERY_CHANGED)
 
     /** Emits the current status right away, because the broadcast is sticky. */
-    val status: Flow<BatteryStatus> =
-        callbackFlow {
-                val receiver =
-                    object : BroadcastReceiver() {
-                        override fun onReceive(context: Context, intent: Intent) {
-                            trySend(intent.toBatteryStatus())
-                        }
-                    }
-                ContextCompat.registerReceiver(
-                    context,
-                    receiver,
-                    filter,
-                    ContextCompat.RECEIVER_NOT_EXPORTED,
-                )
-                awaitClose { context.unregisterReceiver(receiver) }
+    val status: Flow<BatteryStatus> = callbackFlow {
+        val receiver =
+            object : BroadcastReceiver() {
+                override fun onReceive(context: Context, intent: Intent) {
+                    trySend(intent.toBatteryStatus())
+                }
             }
-            .conflate()
-            .distinctUntilChanged()
+        ContextCompat.registerReceiver(
+            context,
+            receiver,
+            filter,
+            ContextCompat.RECEIVER_NOT_EXPORTED,
+        )
+        awaitClose { context.unregisterReceiver(receiver) }
+    }
+        .conflate()
+        .distinctUntilChanged()
 
     fun getStatus(): BatteryStatus {
         val intent =

@@ -1,7 +1,7 @@
 package dev.jdtech.jellyfin.download
 
 import android.content.SharedPreferences
-import android.database.sqlite.SQLiteException
+import android.database.SQLException
 import android.net.NetworkCapabilities
 import android.net.NetworkRequest
 import androidx.work.BackoffPolicy
@@ -25,6 +25,7 @@ import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.flow.combine
 import kotlinx.coroutines.flow.distinctUntilChanged
+import kotlinx.coroutines.runBlocking
 import timber.log.Timber
 
 /**
@@ -104,18 +105,19 @@ constructor(
     /** Has to be called when the process is created, so before any worker is running. */
     fun onAppStart() {
         appPreferences.sharedPreferences.registerOnSharedPreferenceChangeListener(
-            preferencesListener
+            preferencesListener,
         )
         // The previous process may have been killed during a download
         notifications.cancelProgress()
         cleaner.start()
         try {
-            database.setRunningDownloadsWaiting()
+            // Has to be finished before a worker can start
+            runBlocking { database.setRunningDownloadsWaiting() }
             if (hasUnfinishedDownloads() && !isJobScheduled) {
                 // Normally the work still exists, this is for when the system has dropped it
                 enqueueDownloads(ExistingWorkPolicy.KEEP)
             }
-        } catch (e: SQLiteException) {
+        } catch (e: SQLException) {
             // The database can't even be read when the storage is completely full
             Timber.e(e)
         }
@@ -167,7 +169,7 @@ constructor(
                 isWaitingForBattery.value -> CoreR.string.download_stopped_battery
                 requiredNetworkType == NetworkType.UNMETERED -> CoreR.string.download_stopped_wifi
                 else -> CoreR.string.download_stopped_network
-            }
+            },
         )
     }
 
@@ -234,7 +236,9 @@ constructor(
         workManager.cancelUniqueWork(CHARGING_WORK_NAME)
     }
 
-    private fun hasUnfinishedDownloads() = database.getUnfinishedDownloads().isNotEmpty()
+    private fun hasUnfinishedDownloads() = runBlocking {
+        database.getUnfinishedDownloads().isNotEmpty()
+    }
 
     private fun enqueueDownloads(
         policy: ExistingWorkPolicy,
@@ -246,7 +250,7 @@ constructor(
                 .setConstraints(
                     Constraints.Builder()
                         .setRequiredNetworkRequest(createNetworkRequest(), requiredNetworkType)
-                        .build()
+                        .build(),
                 )
                 .setInputData(workDataOf(DownloadWorker.KEY_IS_CONTINUATION to isContinuation))
                 .setBackoffCriteria(BackoffPolicy.LINEAR, 1, TimeUnit.MINUTES)
