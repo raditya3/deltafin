@@ -1,0 +1,7 @@
+<!-- The whole logo is inside of the area that no launcher cuts off -->
+<inset xmlns:android="http://schemas.android.com/apk/res/android"
+    android:drawable="@drawable/ic_logo"
+    android:insetLeft="22.21%"
+    android:insetTop="18.06%"
+    android:insetRight="22.15%"
+    android:insetBottom="26.30%" />
