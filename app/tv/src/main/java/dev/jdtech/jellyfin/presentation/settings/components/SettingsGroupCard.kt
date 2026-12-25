@@ -121,34 +121,21 @@ private fun SettingsGroupCardPreview() {
         SettingsGroupCard(
             group =
                 PreferenceGroup(
-                    nameStringResource = SettingsR.string.mpv_player,
+                    nameStringResource = SettingsR.string.media_segments,
                     preferences =
                         listOf(
                             PreferenceSwitch(
-                                nameStringResource = SettingsR.string.mpv_player,
-                                descriptionStringRes = SettingsR.string.mpv_player_summary,
+                                nameStringResource =
+                                    SettingsR.string.pref_player_media_segments_auto_skip,
                                 backendPreference = PreferenceBackend("", false),
                             ),
                             PreferenceSelect(
-                                nameStringResource = SettingsR.string.pref_player_mpv_hwdec,
+                                nameStringResource =
+                                    SettingsR.string.pref_player_media_segments_auto_skip_mode,
                                 dependencies = listOf(PreferenceBackend("", false)),
                                 backendPreference = PreferenceBackend("", ""),
-                                options = SettingsR.array.mpv_hwdec,
-                                optionValues = SettingsR.array.mpv_hwdec,
-                            ),
-                            PreferenceSelect(
-                                nameStringResource = SettingsR.string.pref_player_mpv_vo,
-                                dependencies = listOf(PreferenceBackend("", false)),
-                                backendPreference = PreferenceBackend("", ""),
-                                options = SettingsR.array.mpv_vos,
-                                optionValues = SettingsR.array.mpv_vos,
-                            ),
-                            PreferenceSelect(
-                                nameStringResource = SettingsR.string.pref_player_mpv_ao,
-                                dependencies = listOf(PreferenceBackend("", false)),
-                                backendPreference = PreferenceBackend("", ""),
-                                options = SettingsR.array.mpv_aos,
-                                optionValues = SettingsR.array.mpv_aos,
+                                options = SettingsR.array.media_segments_auto_skip,
+                                optionValues = SettingsR.array.media_segments_auto_skip_values,
                             ),
                         ),
                 ),

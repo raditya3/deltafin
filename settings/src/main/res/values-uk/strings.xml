@@ -13,7 +13,6 @@
     <string name="theme">Тема</string>
     <string name="about">Про додаток</string>
     <string name="privacy_policy">Політика конфіденційності</string>
-    <string name="mpv_player">mpv плеєр</string>
     <string name="download_roaming">Завантажувати в роумінгу</string>
     <string name="gestures">Жести</string>
     <string name="player_gestures">Жести програвача</string>
@@ -32,9 +31,6 @@
     <string name="settings_category_network">Мережа</string>
     <string name="settings_request_timeout">Таймаут запиту</string>
     <string name="settings_socket_timeout">Таймаут сокета</string>
-    <string name="pref_player_mpv_hwdec">Апаратне декодування</string>
-    <string name="pref_player_mpv_vo">Виведення відео</string>
-    <string name="pref_player_mpv_ao">Виведення аудіо</string>
     <string name="extra_info">Відображати додаткову інформацію</string>
     <string name="offline_mode">Режим офлайн</string>
     <string name="title_settings">Налаштунки</string>
@@ -44,7 +40,6 @@
     <string name="settings_use_cache_summary">Кешувати зображення на носії, щоб пришвидшити час завантаження. Набуде чинності після перезапуску додатка.</string>
     <string name="settings_cache_size_message">Додаток використовуватиме цю кількість МБ вашого файлового простору для зберігання зображень з сервера Jellyfin. Більші значення можуть бути корисними у повільних мережах.</string>
     <string name="download_mobile_data">Завантажувати за допомогою мобільного зв\'язку</string>
-    <string name="mpv_player_summary">Для відтворення відео використовувати експериментальний програвач mpv. mpv підтримує більше відео-, аудіо- та субтитрів.</string>
     <string name="player_gestures_zoom">Жест масштабування</string>
     <string name="player_gestures_seek">Жест перемотування</string>
     <string name="player_gestures_vb_summary">Проведіть вгору і вниз по правій стороні екрана, щоб змінити гучність, і по лівій стороні, щоб змінити яскравість</string>

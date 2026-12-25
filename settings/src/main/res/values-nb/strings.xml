@@ -29,19 +29,14 @@
     <string name="permission_local_network_rationale">Deltafin trenger tilgang til det lokale nettverket for å finne og koble til Jellyfin-serveren din. Fjernservere påvirkes ikke.</string>
     <string name="permission_status_granted">Tillatt</string>
     <string name="permission_status_denied">Nektet</string>
-    <string name="pref_player_mpv_hwdec">Maskinvaredekoding</string>
-    <string name="pref_player_mpv_vo">Videoutdata</string>
-    <string name="pref_player_mpv_ao">Lydutdata</string>
     <string name="pref_player_trickplay">Førehandsvising</string>
     <string name="pref_player_trickplay_summary">Vis forhåndsvisningsbilder under seeking</string>
     <string name="pref_player_chapter_markers">Kapittelmarkører</string>
     <string name="pref_player_chapter_markers_summary">Vis kapittelmarkører på tidslinjen</string>
     <string name="pref_player_gestures_seek_trickplay">Trickplay ved seek-bevegelse</string>
     <string name="pref_player_gestures_seek_trickplay_summary">Vis forhåndsvisningsbilder ved seek-bevegelse</string>
-    <string name="mpv_player">mpv-spiller</string>
     <string name="download_mobile_data">Last ned med mobildata</string>
     <string name="download_roaming">Last ned under roaming</string>
-    <string name="mpv_player_summary">Bruk den eksperimentelle mpv-spilleren for å spille videoer. mpv har støtte for flere video-, lyd- og undertekstkodeker.</string>
     <string name="gestures">Bevegelser</string>
     <string name="player_gestures">Spillerbevegelser</string>
     <string name="player_gestures_vb">Volum- og lysstyrkebevegelser</string>
@@ -106,10 +101,4 @@
     <string name="media_segments_type_recap">Sammendrag</string>
     <string name="media_segments_type_outro">Avslutning</string>
     <string name="media_segments_type_intro">Intro</string>
-    <string name="edit_file_title">Rediger %1$s</string>
-    <string name="pref_player_backend">Spiller-backend</string>
-    <string name="mpv_options">mpv-alternativer</string>
-    <string name="advanced">Avansert</string>
-    <string name="discard_changes_dialog_title">Forkaste endringene?</string>
-    <string name="discard_changes_dialog_text">Du har ulagrede endringer.</string>
 </resources>

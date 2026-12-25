@@ -75,7 +75,7 @@ class BaseApplication : Application(), Configuration.Provider, SingletonImageLoa
 
         downloadScheduler.get().onAppStart()
 
-        if (!appPreferences.getValue(appPreferences.mpvMigrated)) {
+        if (!appPreferences.getValue(appPreferences.mpvRemoved)) {
             scheduleMpvCleanup(workManager)
         }
     }

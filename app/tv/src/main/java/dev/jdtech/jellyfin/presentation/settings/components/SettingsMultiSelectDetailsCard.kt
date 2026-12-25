@@ -140,10 +140,10 @@ private fun SettingsSelectDetailsCardPreview() {
         SettingsMultiSelectDetailsCard(
             preference =
                 PreferenceMultiSelect(
-                    nameStringResource = SettingsR.string.pref_player_mpv_hwdec,
+                    nameStringResource = SettingsR.string.theme,
                     backendPreference = Preference("", emptySet()),
-                    options = SettingsR.array.mpv_hwdec,
-                    optionValues = SettingsR.array.mpv_hwdec,
+                    options = SettingsR.array.theme,
+                    optionValues = SettingsR.array.theme_values,
                 ),
             onUpdate = {},
         )

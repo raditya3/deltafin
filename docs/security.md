@@ -28,8 +28,6 @@ These are choices of Findroid that Deltafin keeps:
   read the password and the token. Use HTTPS if the server can be reached from the internet.
 - **Certificates installed by the user are trusted.** This is needed for servers with their own
   certificate.
-- **mpv doesn't check certificates** (`tls-verify=no`). Somebody in the network could replace a
-  video, but not read the token. ExoPlayer, the default, does check them.
 - Trailer links are opened as the server sends them.
 
 ## Report a problem

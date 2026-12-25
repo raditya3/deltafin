@@ -11,7 +11,6 @@
     <string name="settings_cache_size">Velikost predpomnilnika</string>
     <string name="about">O</string>
     <string name="privacy_policy">Politika zasebnosti</string>
-    <string name="mpv_player">mpv player</string>
     <string name="download_roaming">Prenos med gostovanjem prenosnih podatkov</string>
     <string name="gestures">Gibi</string>
     <string name="player_gestures">Gibi predvajalnika videov</string>
@@ -34,9 +33,6 @@
     <string name="settings_category_network">Omrežje</string>
     <string name="settings_request_timeout">Časovna omejitev zahteve</string>
     <string name="settings_socket_timeout">Časovna omejitev vtičnice</string>
-    <string name="pref_player_mpv_hwdec">Strojno dekodiranje</string>
-    <string name="pref_player_mpv_vo">Video izhod</string>
-    <string name="pref_player_mpv_ao">Avdio izhod</string>
     <string name="settings_preferred_subtitle_language">Želen jezik podnapisov</string>
     <string name="settings_category_device">Naprava</string>
     <string name="settings_category_cache">Predpomnilnik</string>
@@ -45,7 +41,6 @@
     <string name="settings_cache_size_message">Aplikacija bo uporabila to količino MB prostora naprave za shranjevanje slik s strežnika Jellyfin. Večje vrednosti so lahko koristne v počasnejših omrežjih.</string>
     <string name="theme">Tema</string>
     <string name="download_mobile_data">Prenos preko mobilnih podatkov</string>
-    <string name="mpv_player_summary">Za predvajanje videoposnetkov uporabite poskusni predvajalnik mpv player. mpv podpora več kodekov za video, zvok in podnapise.</string>
     <string name="player_gestures_vb_summary">Povlecite gor in dol na desni strani zaslona, da spremenite glasnost, in na levi strani, da spremenite svetlost</string>
     <string name="settings_connect_timeout">Časovna omejitev povezave</string>
     <string name="offline_mode">Način brez povezave</string>

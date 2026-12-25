@@ -22,7 +22,6 @@ import dev.jdtech.jellyfin.settings.R as SettingsR
 import dev.jdtech.jellyfin.settings.domain.models.Preference
 import dev.jdtech.jellyfin.settings.presentation.models.PreferenceAppLanguage
 import dev.jdtech.jellyfin.settings.presentation.models.PreferenceCategory
-import dev.jdtech.jellyfin.settings.presentation.models.PreferenceFileEdit
 import dev.jdtech.jellyfin.settings.presentation.models.PreferenceGroup
 import dev.jdtech.jellyfin.settings.presentation.models.PreferenceIntInput
 import dev.jdtech.jellyfin.settings.presentation.models.PreferenceLongInput
@@ -118,11 +117,6 @@ fun SettingsGroupCard(
                             preference = preference,
                             modifier = Modifier.fillMaxWidth(),
                         )
-                    is PreferenceFileEdit ->
-                        SettingsFileEditCard(
-                            preference = preference,
-                            modifier = Modifier.fillMaxWidth(),
-                        )
                 }
                 if (index < group.preferences.lastIndex) {
                     HorizontalDivider(color = DividerDefaults.color.copy(alpha = 0.2f))
@@ -139,34 +133,21 @@ private fun SettingsGroupCardPreview() {
         SettingsGroupCard(
             group =
                 PreferenceGroup(
-                    nameStringResource = SettingsR.string.mpv_player,
+                    nameStringResource = SettingsR.string.media_segments,
                     preferences =
                         listOf(
                             PreferenceSwitch(
-                                nameStringResource = SettingsR.string.mpv_player,
-                                descriptionStringRes = SettingsR.string.mpv_player_summary,
+                                nameStringResource =
+                                    SettingsR.string.pref_player_media_segments_auto_skip,
                                 backendPreference = Preference("", false),
                             ),
                             PreferenceSelect(
-                                nameStringResource = SettingsR.string.pref_player_mpv_hwdec,
+                                nameStringResource =
+                                    SettingsR.string.pref_player_media_segments_auto_skip_mode,
                                 dependencies = listOf(Preference("", false)),
                                 backendPreference = Preference("", ""),
-                                options = SettingsR.array.mpv_hwdec,
-                                optionValues = SettingsR.array.mpv_hwdec,
-                            ),
-                            PreferenceSelect(
-                                nameStringResource = SettingsR.string.pref_player_mpv_vo,
-                                dependencies = listOf(Preference("", false)),
-                                backendPreference = Preference("", ""),
-                                options = SettingsR.array.mpv_vos,
-                                optionValues = SettingsR.array.mpv_vos,
-                            ),
-                            PreferenceSelect(
-                                nameStringResource = SettingsR.string.pref_player_mpv_ao,
-                                dependencies = listOf(Preference("", false)),
-                                backendPreference = Preference("", ""),
-                                options = SettingsR.array.mpv_aos,
-                                optionValues = SettingsR.array.mpv_aos,
+                                options = SettingsR.array.media_segments_auto_skip,
+                                optionValues = SettingsR.array.media_segments_auto_skip_values,
                             ),
                         ),
                 ),

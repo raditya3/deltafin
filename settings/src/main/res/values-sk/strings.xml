@@ -13,7 +13,6 @@
     <string name="settings_cache_size">Velkosť vyrovnávacej pamäte</string>
     <string name="theme">Motív</string>
     <string name="about">O aplikácii</string>
-    <string name="mpv_player">Prehrávač mpv</string>
     <string name="download_roaming">Sťahovať počas roamingu</string>
     <string name="gestures">Gestá</string>
     <string name="player_gestures">Gestá prehrávača</string>
@@ -36,16 +35,12 @@
     <string name="settings_request_timeout">Limit čakania na odpoveď</string>
     <string name="settings_connect_timeout">Limit čakania na pripojenie</string>
     <string name="settings_socket_timeout">Limit čakania na socket</string>
-    <string name="pref_player_mpv_hwdec">Hardvérové dekódovanie</string>
-    <string name="pref_player_mpv_vo">Výstup videa</string>
-    <string name="pref_player_mpv_ao">Výstup zvuku</string>
     <string name="title_settings">Nastavenia</string>
     <string name="settings_category_appearance">Vzhľad</string>
     <string name="settings_use_cache_summary">Ukladanie obrázkov do vyrovnávacej pamäte urýchľuje načítavanie obsahu. Prejaví sa po reštarte aplikácie.</string>
     <string name="settings_cache_size_message">Aplikácia využije tento priestor v MB na uloženie obrázkov z Jellyfin serveru. Väčšia hodnota môže byť užitočná na pomalších sieťach.</string>
     <string name="privacy_policy">Zásady ochrany súkromia</string>
     <string name="download_mobile_data">Sťahovať pomocou mobilných dát</string>
-    <string name="mpv_player_summary">Použiť experimentálny prehrávač mpv na prehrávanie videí. Mpv má širšiu podporu audio/video kodekov a formátov titulkov.</string>
     <string name="player_gestures_vb_summary">Potiahnite prstom hore a dole na pravej strane obrazovky na nastavenie hlasitosti a na ľavej na zmenu jasu</string>
     <string name="dynamic_colors_summary">Použiť dynamické farby Dynamic You (iba pre Android 12+)</string>
     <string name="extra_info">Zobraziť doplnkové informácie</string>

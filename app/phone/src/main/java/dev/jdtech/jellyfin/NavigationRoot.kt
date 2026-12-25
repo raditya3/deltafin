@@ -60,7 +60,6 @@ import dev.jdtech.jellyfin.presentation.film.PersonScreen
 import dev.jdtech.jellyfin.presentation.film.SeasonScreen
 import dev.jdtech.jellyfin.presentation.film.ShowScreen
 import dev.jdtech.jellyfin.presentation.settings.AboutScreen
-import dev.jdtech.jellyfin.presentation.settings.SettingsFileEditScreen
 import dev.jdtech.jellyfin.presentation.settings.SettingsScreen
 import dev.jdtech.jellyfin.presentation.setup.addresses.ServerAddressesScreen
 import dev.jdtech.jellyfin.presentation.setup.addserver.AddServerScreen
@@ -574,19 +573,9 @@ private fun EntryProviderScope<NavKey>.mainEntries(
             indexes = key.indexes,
             navigateToSettings =
                 resumedAction { indexes -> navigator.navigate(SettingsRoute(indexes = indexes)) },
-            navigateToSettingsFileEdit =
-                resumedAction { filePath ->
-                    navigator.navigate(SettingsFileEditRoute(filePath = filePath))
-                },
             navigateToServers = dropUnlessResumed { navigator.navigate(ServersRoute) },
             navigateToUsers = dropUnlessResumed { navigator.navigate(UsersRoute) },
             navigateToAbout = dropUnlessResumed { navigator.navigate(AboutRoute) },
-            navigateBack = dropUnlessResumed { navigator.goBack() },
-        )
-    }
-    entry<SettingsFileEditRoute> { key ->
-        SettingsFileEditScreen(
-            filePath = key.filePath,
             navigateBack = dropUnlessResumed { navigator.goBack() },
         )
     }

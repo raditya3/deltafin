@@ -28,5 +28,4 @@
     <string name="partial_download_seek">This part isn\'t downloaded yet</string>
     <string name="partial_download_start">The video isn\'t downloaded up to your last position yet</string>
     <string name="partial_download_unavailable">Not enough is downloaded to play this without the server</string>
-    <string name="partial_download_unsupported_player">Partly downloaded videos can only be played offline with ExoPlayer</string>
 </resources>

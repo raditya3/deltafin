@@ -37,9 +37,6 @@
     <string name="settings_request_timeout">Talep zamanaşımı</string>
     <string name="settings_connect_timeout">Bağlantı zamanaşımı</string>
     <string name="settings_socket_timeout">Soket zaman aşımı</string>
-    <string name="pref_player_mpv_hwdec">Donanımsal hızlandırma</string>
-    <string name="pref_player_mpv_vo">Video Çıkışı</string>
-    <string name="pref_player_mpv_ao">Ses çıkışı</string>
     <string name="pref_player_trickplay">Trickplay</string>
     <string name="pref_player_trickplay_summary">İleri/geri sararken resimli önizleme göster</string>
     <string name="pref_player_chapter_markers">Bölüm işaretçileri</string>
@@ -47,9 +44,7 @@
     <string name="pref_player_gestures_seek_trickplay">Kaydırma hareketinde Trickplay önizlemeleri</string>
     <string name="cancel">İptal et</string>
     <string name="pref_player_gestures_seek_trickplay_summary">Kaydırma hareketinde önizleme resimlerini göster</string>
-    <string name="mpv_player">MPV oynatıcısı</string>
     <string name="download_roaming">Dolaşımdayken indir</string>
-    <string name="mpv_player_summary">Videoları oynatmak için deneysel mpv oynatıcısını kullanın. mpv daha fazla video, ses ve altyazı kedeğini destekler.</string>
     <string name="player_gestures_seek">İleri/geri sarma hareketi</string>
     <string name="player_gestures_chapter_skip">Bölüm hareketi</string>
     <string name="player_gestures_vb_summary">Ekranın sağ ve sol tarafında aşağı yükarı kaydırarak ekran parlaklığı ve ses seviyenini kontrol ediniz</string>

@@ -14,7 +14,6 @@
     <string name="settings_cache_size_message">היישומון ישתמש בכמות זו של מ\"ב משטח הדיסק שלך לאחסן תמונות משרת Jellyfin. ערכים גדולים יותר עשויים להועיל ברשתות איטיות יותר.</string>
     <string name="about">אודות</string>
     <string name="download_roaming">הורד בנדידה</string>
-    <string name="mpv_player">נגן mpv</string>
     <string name="player_gestures">מחוות נגן</string>
     <string name="player_gestures_zoom">מחוות זום</string>
     <string name="player_gestures_seek">מחוות חיפוש</string>
@@ -33,11 +32,8 @@
     <string name="theme_system">השתמש בערכת המערכת</string>
     <string name="settings_request_timeout">זמן קצוב לבקשה (מילי שניות)</string>
     <string name="settings_connect_timeout">זמן קצוב לחיבור (מילי שניות)</string>
-    <string name="pref_player_mpv_hwdec">פענוח חומרה</string>
     <string name="extra_info">הצג מידע נוסף</string>
     <string name="settings_socket_timeout">זמן קצוב ל-Socket (מילי שניות)</string>
-    <string name="pref_player_mpv_vo">יציאת וידאו</string>
-    <string name="pref_player_mpv_ao">יציאת שמע</string>
     <string name="extra_info_summary">מציג מידע מפורט על שמע, וידאו וכתוביות</string>
     <string name="settings_category_language">שפה</string>
     <string name="settings_category_cache">מטמון</string>
@@ -47,7 +43,6 @@
     <string name="player_gestures_vb">מחוות עוצמת שמע ובהירות</string>
     <string name="settings_use_cache_title">מטמון תמונות</string>
     <string name="settings_use_cache_summary">שמור תמונות במטמון כדי להאיץ זמני טעינה. ייכנס לתוקף לאחר הפעלה מחדש של היישומון.</string>
-    <string name="mpv_player_summary">השתמש בנגן mpv הניסיוני כדי לנגן וידאו. ל-mpv יש תמיכה ביותר מפענחי וידאו, שמע וכתוביות.</string>
     <string name="player_gestures_vb_summary">החלק למעלה ולמטה בצידו הימני של המסך כדי לשנות את עוצמת השמע ובצידו השמאלי כדי לשנות את הבהירות</string>
     <string name="player_gestures_zoom_summary">צבוט כדי להציג את הוידאו במסך מלא</string>
     <string name="seek_back_increment">גודל קפיצה אחורה (מילי שניות)</string>

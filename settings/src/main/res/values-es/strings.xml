@@ -17,8 +17,6 @@
     <string name="theme">Tema</string>
     <string name="about">Acerca de</string>
     <string name="privacy_policy">Política de privacidad</string>
-    <string name="mpv_player">Reproductor MPV</string>
-    <string name="mpv_player_summary">Usar el reproductor experimental MPV parar reproducir contenidos. MPV soporta mas códecs de vídeo, audio y subtítulos.</string>
     <string name="settings_category_download">Descargas</string>
     <string name="download_mobile_data">Descargar usando datos móviles</string>
     <string name="download_roaming">Descargar en itinerancia</string>
@@ -40,12 +38,9 @@
     <string name="theme_light">Claro</string>
     <string name="theme_dark">Oscuro</string>
     <string name="settings_category_network">Red</string>
-    <string name="pref_player_mpv_hwdec">Decodificación por hardware</string>
     <string name="settings_connect_timeout">Esperar conexión</string>
     <string name="settings_request_timeout">Esperar solicitudes</string>
     <string name="settings_socket_timeout">Esperar zócalo</string>
-    <string name="pref_player_mpv_vo">Salida de video</string>
-    <string name="pref_player_mpv_ao">Salida de audio</string>
     <string name="player_gestures_seek">Gesto de búsqueda</string>
     <string name="player_gestures_seek_summary">Desliza de manera horizontal para buscar hacia delante o hacia detrás</string>
     <string name="amoled_theme">Tema oscuro AMOLED</string>
@@ -100,5 +95,4 @@
     <string name="media_segments_type_outro">Outro</string>
     <string name="media_segments_type_intro">Intro</string>
     <string name="none">Ninguno</string>
-    <string name="edit_file_title">Editar %1$s</string>
 </resources>

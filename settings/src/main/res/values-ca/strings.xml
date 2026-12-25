@@ -18,9 +18,6 @@
     <string name="settings_request_timeout">Temps d\'espera de la sol·licitud</string>
     <string name="settings_connect_timeout">Temps d\'espera de la connexió</string>
     <string name="settings_socket_timeout">Temps d\'espera del socket</string>
-    <string name="pref_player_mpv_hwdec">Descodificació de maquinari</string>
-    <string name="pref_player_mpv_vo">Sortida de vídeo</string>
-    <string name="pref_player_mpv_ao">Sortida d\'àudio</string>
     <string name="gestures">Gestos</string>
     <string name="player_gestures">Gestos del reproductor</string>
     <string name="player_gestures_vb">Gestos de volum i brillantor</string>

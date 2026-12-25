@@ -10,11 +10,8 @@ import dev.jdtech.jellyfin.settings.presentation.models.PreferenceCategory
 import dev.jdtech.jellyfin.settings.presentation.models.PreferenceIntInput
 import dev.jdtech.jellyfin.settings.presentation.models.PreferenceSwitch
 import dev.jdtech.jellyfin.settings.presentation.settings.SettingsAction
-import dev.jdtech.jellyfin.settings.presentation.settings.SettingsFileEditAction
-import dev.jdtech.jellyfin.settings.presentation.settings.SettingsFileEditViewModel
 import dev.jdtech.jellyfin.settings.presentation.settings.SettingsViewModel
 import dev.jdtech.jellyfin.testing.MainDispatcherRule
-import java.io.File
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.flow.take
 import kotlinx.coroutines.flow.toList
@@ -119,17 +116,5 @@ class SettingsTest {
 
         assertTrue(R.string.title_download in names(DeviceType.PHONE))
         assertFalse(R.string.title_download in names(DeviceType.TV))
-    }
-
-    @Test
-    fun `edits the configuration of mpv`() {
-        val editor = SettingsFileEditViewModel(application)
-        editor.loadFile("mpv/mpv.conf")
-        assertEquals("", editor.state.value.initialText)
-
-        editor.onAction(SettingsFileEditAction.OnSave("profile=fast"))
-
-        assertEquals("profile=fast", File(application.filesDir, "mpv/mpv.conf").readText())
-        assertEquals("profile=fast", editor.state.value.initialText)
     }
 }

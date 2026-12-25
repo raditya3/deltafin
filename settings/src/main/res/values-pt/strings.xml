@@ -10,12 +10,10 @@
     <string name="settings_category_cache">Cache</string>
     <string name="settings_cache_size">Tamanho da cache</string>
     <string name="about">Sobre</string>
-    <string name="mpv_player">reprodutor mpv</string>
     <string name="download_mobile_data">Transferir com dados móveis</string>
     <string name="download_roaming">Transferir em roaming</string>
     <string name="privacy_policy">Política de Privacidade</string>
     <string name="theme">Tema</string>
-    <string name="mpv_player_summary">Utilize o leitor experimental de MPV para reproduzir vídeos. MPV tem suporte para mais codecs de vídeo, áudio e subtítulos.</string>
     <string name="player_gestures_zoom">Gestor de Zoom</string>
     <string name="gestures">Gestos</string>
     <string name="player_gestures_vb">Gestor de volume e luminosidade</string>
@@ -43,14 +41,11 @@
     <string name="settings_cache_size_message">A aplicação irá utilizar esta quantidade de MB do seu espaço em disco para armazenar imagens do servidor Jellyfin. Valores maiores podem ser benéficos em redes mais lentas.</string>
     <string name="settings_preferred_audio_language">Preferir idioma de audio</string>
     <string name="settings_use_cache_summary">Cache de imagens em memória para acelerar o tempo de carregamento. Terá efeito após o reinício da aplicação.</string>
-    <string name="pref_player_mpv_vo">Saida de video</string>
-    <string name="pref_player_mpv_ao">Saída de áudio</string>
     <string name="player_gestures_seek">Procure gesto</string>
     <string name="player_gestures_seek_summary">Deslize horizontalmente para avançar ou retroceder</string>
     <string name="amoled_theme">Tema escuro AMOLED</string>
     <string name="amoled_theme_summary">Use tema AMOLED com fundo preto puro</string>
     <string name="app_language">Idioma do aplicativo</string>
-    <string name="pref_player_mpv_hwdec">Decodificação de hardware</string>
     <string name="offline_mode">Modo offline</string>
     <string name="picture_in_picture">Imagem em imagem</string>
     <string name="picture_in_picture_gesture_summary">Use o botão home ou gesto para entrar na imagem enquanto o vídeo está sendo reproduzido</string>
@@ -94,7 +89,4 @@
     <string name="media_segments_type_unknown">Outros</string>
     <string name="media_segments_type_commercial">Comercial</string>
     <string name="media_segments_type_intro">Abertura</string>
-    <string name="edit_file_title">Editar %1$s</string>
-    <string name="mpv_options">Opções do mpv</string>
-    <string name="advanced">Avançado</string>
 </resources>

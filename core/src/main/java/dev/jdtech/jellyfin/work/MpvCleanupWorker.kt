@@ -1,6 +1,7 @@
 package dev.jdtech.jellyfin.work
 
 import android.content.Context
+import androidx.core.content.edit
 import androidx.hilt.work.HiltWorker
 import androidx.work.Worker
 import androidx.work.WorkerParameters
@@ -9,7 +10,7 @@ import dagger.assisted.AssistedInject
 import dev.jdtech.jellyfin.settings.domain.AppPreferences
 import java.io.File
 
-/** Clean up any files from before the mpv config and cache directories were changed. */
+/** Removes the files and settings of mpv, which older versions could use as player. */
 @HiltWorker
 class MpvCleanupWorker
 @AssistedInject
@@ -19,40 +20,26 @@ constructor(
     val appPreferences: AppPreferences,
 ) : Worker(context, workerParameters) {
     override fun doWork(): Result {
-        migratePreference()
-        cleanUpDirs()
+        listOfNotNull(context.getExternalFilesDir(null), context.filesDir, context.cacheDir)
+            .forEach { File(it, "mpv").deleteRecursively() }
+        // Only mpv has used it
+        File(context.cacheDir, "fontconfig").deleteRecursively()
 
-        appPreferences.setValue(appPreferences.mpvMigrated, true)
+        appPreferences.sharedPreferences.edit { OLD_SETTINGS.forEach { remove(it) } }
+        appPreferences.setValue(appPreferences.mpvRemoved, true)
 
         return Result.success()
     }
 
-    private fun migratePreference() {
-        // Migrate to new player backend preference
-        val defaultMpv = appPreferences.getValue(appPreferences.playerMpv)
-        if (defaultMpv) {
-            appPreferences.setValue(appPreferences.playerBackend, "mpv")
-        }
-    }
-
-    private fun cleanUpDirs() {
-        // Delete the old mpv config directory.
-        val externalFilesDir = context.getExternalFilesDir(null)
-        if (externalFilesDir != null) {
-            val oldConfigDir = File(externalFilesDir, "mpv")
-            if (oldConfigDir.exists()) {
-                oldConfigDir.deleteRecursively()
-            }
-        }
-
-        // It may be possible that context.filesDir was used instead of the external dir.
-        // Delete specific files from that directory.
-        val oldConfigDir = File(context.filesDir, "mpv")
-        if (oldConfigDir.exists()) {
-            File(oldConfigDir, "subfont.ttf").delete()
-            oldConfigDir
-                .listFiles { _, name -> name.startsWith("shader_") }
-                ?.forEach { it.delete() }
-        }
+    private companion object {
+        val OLD_SETTINGS =
+            listOf(
+                "mpv_migrated",
+                "pref_player_backend",
+                "pref_player_mpv",
+                "pref_player_mpv_ao",
+                "pref_player_mpv_hwdec",
+                "pref_player_mpv_vo",
+            )
     }
 }

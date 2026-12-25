@@ -14,15 +14,12 @@
     <string name="theme">Tema</string>
     <string name="about">Sobre</string>
     <string name="privacy_policy">Política de privacidade</string>
-    <string name="mpv_player">Reprodutor mpv</string>
     <string name="download_mobile_data">Baixar usando dados móveis</string>
     <string name="gestures">Gestos</string>
     <string name="settings_category_servers">Servidores</string>
     <string name="settings_category_download">Transferências</string>
     <string name="settings_use_cache_summary">Armazena imagens no disco para acelerar o tempo de carregamento. Surte efeito após reiniciar o aplicativo.</string>
-    <string name="mpv_player_summary">Usar o reprodutor experimental mpv para reproduzir vídeos. mpv tem suporte a mais codecs de vídeo, áudio e legenda.</string>
     <string name="settings_category_network">Rede</string>
-    <string name="pref_player_mpv_ao">Saída de áudio</string>
     <string name="subtitles">Legendas</string>
     <string name="subtitles_summary">Personalize a aparência das legendas</string>
     <string name="theme_system">Usar configurações do sistema</string>
@@ -38,8 +35,6 @@
     <string name="player_gestures_zoom">Gestos de zoom</string>
     <string name="player_gestures_vb_summary">Deslize para cima e para baixo no lado direito da tela para alterar o volume e no lado esquerdo para alterar o brilho</string>
     <string name="player_gestures_zoom_summary">Aperte para preencher a tela com o vídeo</string>
-    <string name="pref_player_mpv_hwdec">Decodificação de hardware</string>
-    <string name="pref_player_mpv_vo">Saida de vídeo</string>
     <string name="seeking">Buscando</string>
     <string name="seek_forward_increment">Incremento para frente</string>
     <string name="seek_back_increment">Incremento para trás</string>
@@ -100,12 +95,6 @@
     <string name="pref_player_media_segments_auto_skip_mode">Quando pular automaticamente</string>
     <string name="pref_player_media_segments_auto_skip_type">Tipo de segmento para pular automaticamente</string>
     <string name="pref_player_media_segments_next_episode_threshold">Limite para pular para o próximo episódio</string>
-    <string name="edit_file_title">Editar %1$s</string>
-    <string name="pref_player_backend">Back-end do player</string>
-    <string name="mpv_options">opções do mpv</string>
-    <string name="advanced">Avançado</string>
-    <string name="discard_changes_dialog_title">Descartar alterações?</string>
-    <string name="discard_changes_dialog_text">Você tem alterações não salvas.</string>
     <string name="settings_category_permissions">Permissões</string>
     <string name="permission_local_network">Acesso à rede local</string>
     <string name="permission_local_network_summary">Necessário para encontrar e conectar-se a servidores em sua rede local</string>

@@ -24,23 +24,18 @@
     <string name="permission_local_network_rationale">Deltafin needs access to your local network to find and connect to your Jellyfin server. Remote servers are not affected.</string>
     <string name="permission_status_granted">Granted</string>
     <string name="permission_status_denied">Denied</string>
-    <string name="pref_player_mpv_hwdec">Hardware decoding</string>
-    <string name="pref_player_mpv_vo">Video output</string>
-    <string name="pref_player_mpv_ao">Audio output</string>
     <string name="pref_player_trickplay">Trickplay</string>
     <string name="pref_player_trickplay_summary">Display preview images while scrubbing</string>
     <string name="pref_player_chapter_markers">Chapter markers</string>
     <string name="pref_player_chapter_markers_summary">Display chapter markers on the timebar</string>
     <string name="pref_player_gestures_seek_trickplay">Trickplay on seek gesture</string>
     <string name="pref_player_gestures_seek_trickplay_summary">Display preview images on seek gesture</string>
-    <string name="mpv_player">mpv player</string>
     <string name="download_mobile_data">Download using mobile data</string>
     <string name="download_roaming">Download when roaming</string>
     <string name="download_on_battery">Download on battery power</string>
     <string name="download_on_battery_message">Turn off to only download while charging</string>
     <string name="download_min_battery_level">Minimum battery level</string>
     <string name="download_min_battery_level_message">Downloads wait for a charger when the battery is below this level (10 to 100%)</string>
-    <string name="mpv_player_summary">Use the experimental mpv player to play videos. mpv has support for more video, audio and subtitle codecs.</string>
     <string name="gestures">Gestures</string>
     <string name="player_gestures">Player gestures</string>
     <string name="player_gestures_vb">Volume and brightness gestures</string>
@@ -111,10 +106,4 @@
     <string name="media_segments_type_outro">Outro</string>
     <string name="media_segments_type_intro">Intro</string>
     <string name="none">None</string>
-    <string name="edit_file_title">Edit %1$s</string>
-    <string name="pref_player_backend">Player backend</string>
-    <string name="mpv_options">mpv options</string>
-    <string name="advanced">Advanced</string>
-    <string name="discard_changes_dialog_title">Discard changes?</string>
-    <string name="discard_changes_dialog_text">You have unsaved changes.</string>
 </resources>

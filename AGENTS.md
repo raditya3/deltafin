@@ -23,7 +23,7 @@ These checks run for every commit. Releases are started by hand, and need them t
 - `modes/film`, `setup`, `settings`: View models and logic that both apps share.
 - `core`: Dependency injection, downloads and background work.
 - `data`: Jellyfin API, repositories and the Room database.
-- `player/core`, `player/local`: ExoPlayer and mpv.
+- `player/core`, `player/local`: ExoPlayer.
 - `testing`: Test database, pretend Jellyfin server and test data. Never part of the app.
 
 ## Conventions

@@ -32,15 +32,6 @@ body:
     attributes:
       label: Screenshots
       description: If applicable, add screenshots to help explain your problem
-  - type: dropdown
-    id: player
-    attributes:
-      label: Player
-      description: If the issue is related to the player, please select all that apply
-      multiple: true
-      options:
-        - default (ExoPlayer)
-        - mpv
   - type: textarea
     id: context
     attributes:

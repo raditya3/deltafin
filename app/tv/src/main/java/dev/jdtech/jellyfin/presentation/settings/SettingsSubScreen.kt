@@ -63,7 +63,6 @@ fun SettingsSubScreen(
     ObserveAsEvents(viewModel.events) { event ->
         when (event) {
             is SettingsEvent.NavigateToSettings -> navigateToSubSettings(event.indexes)
-            is SettingsEvent.NavigateToSettingsFileEdit -> {}
             is SettingsEvent.NavigateToUsers -> navigateToUsers()
             is SettingsEvent.NavigateToServers -> navigateToServers()
             is SettingsEvent.NavigateToAbout -> Unit
@@ -198,11 +197,10 @@ private fun SettingsSubScreenLayoutPreview() {
                                 preferences =
                                     listOf(
                                         PreferenceSelect(
-                                            nameStringResource =
-                                                SettingsR.string.pref_player_mpv_hwdec,
+                                            nameStringResource = SettingsR.string.theme,
                                             backendPreference = Preference("", ""),
-                                            options = SettingsR.array.mpv_hwdec,
-                                            optionValues = SettingsR.array.mpv_hwdec,
+                                            options = SettingsR.array.theme,
+                                            optionValues = SettingsR.array.theme_values,
                                         ),
                                     ),
                             ),

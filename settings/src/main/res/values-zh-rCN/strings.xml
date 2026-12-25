@@ -15,13 +15,11 @@
     <string name="theme">主题</string>
     <string name="about">关于</string>
     <string name="privacy_policy">隐私政策</string>
-    <string name="mpv_player">mpv 播放器</string>
     <string name="download_mobile_data">使用移动数据下载</string>
     <string name="download_roaming">允许漫游时下载</string>
     <string name="gestures">手势</string>
     <string name="player_gestures">播放器手势</string>
     <string name="player_brightness_remember">记住亮度</string>
-    <string name="mpv_player_summary">使用实验性的 mpv 播放器播放视频。mpv 支持更多视频、音频和字幕格式。</string>
     <string name="player_gestures_vb_summary">在屏幕左侧上下滑动调整亮度，在屏幕右侧上下滑动调整音量</string>
     <string name="settings_use_cache_summary">将图片缓存至本地以加快加载速度。应用重启后生效。</string>
     <string name="settings_cache_size">缓存大小</string>
@@ -43,9 +41,6 @@
     <string name="settings_request_timeout">请求超时</string>
     <string name="settings_connect_timeout">连接超时</string>
     <string name="settings_socket_timeout">Socket 超时</string>
-    <string name="pref_player_mpv_hwdec">硬件解码</string>
-    <string name="pref_player_mpv_vo">视频输出</string>
-    <string name="pref_player_mpv_ao">音频输出</string>
     <string name="player_gestures_seek">进度调节手势</string>
     <string name="player_gestures_seek_summary">左右滑动调整播放进度前进和后退</string>
     <string name="extra_info">显示额外信息</string>

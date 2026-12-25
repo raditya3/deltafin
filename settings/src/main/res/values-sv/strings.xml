@@ -14,7 +14,6 @@
     <string name="theme">Tema</string>
     <string name="about">Om</string>
     <string name="privacy_policy">Integritetspolicy</string>
-    <string name="mpv_player">mpv spelaren</string>
     <string name="download_mobile_data">Ladda ner med mobildata</string>
     <string name="download_roaming">Ladda ner vid roaming</string>
     <string name="gestures">Gester</string>
@@ -34,15 +33,12 @@
     <string name="theme_dark">Mörkt</string>
     <string name="settings_request_timeout">Timeout för begäran</string>
     <string name="settings_connect_timeout">Timeout för anslutning</string>
-    <string name="pref_player_mpv_vo">Videooutput</string>
-    <string name="pref_player_mpv_ao">Ljudoutput</string>
     <string name="extra_info">Visa extra information</string>
     <string name="extra_info_summary">Visa detaljerad information om ljud, video och textning</string>
     <string name="settings_preferred_subtitle_language">Föredraget textningsspråk</string>
     <string name="settings_use_cache_title">Lagra bilder</string>
     <string name="settings_use_cache_summary">Lagra bilder på disk för att snabba upp laddningstider. Tar effekt efter appen har startats om.</string>
     <string name="settings_cache_size_message">Appen kommer att använda detta antal MB av ditt lagringsutrymme för att lagra bilder från Jellyfin-servern. Större värden kan vara fördelaktiga på långsammare nätverk.</string>
-    <string name="mpv_player_summary">Använd den experimentella mpv-spelaren för att spela videor. mpv har stöd för fler video, ljud och textningsformat.</string>
     <string name="player_gestures_seek">Spolningsgest</string>
     <string name="player_gestures_vb_summary">Svep upp och ned på höger sida av skärmen för att ändra volymen och på vänster sida för att ändra ljusstyrkan</string>
     <string name="player_gestures_zoom_summary">Nyp in för att fylla skärmen med videon</string>
@@ -51,7 +47,6 @@
     <string name="subtitles_summary">Anpassa textningens utseende</string>
     <string name="settings_category_network">Nätverk</string>
     <string name="settings_socket_timeout">Timeout för socket</string>
-    <string name="pref_player_mpv_hwdec">Hårdvaruavkodning</string>
     <string name="offline_mode">Offlineläge</string>
     <string name="pref_player_trickplay_summary">Visa förhandsgranskningsbilder medan du skrubbar</string>
     <string name="users">Användare</string>

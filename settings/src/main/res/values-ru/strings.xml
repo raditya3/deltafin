@@ -18,10 +18,8 @@
     <string name="settings_category_device">Устройство</string>
     <string name="settings_use_cache_title">Кэшировать изображения</string>
     <string name="settings_use_cache_summary">Кэшировать изображения в памяти устройства для ускорения загрузок. Требуется перезапуск приложения.</string>
-    <string name="mpv_player">Проигрыватель mpv</string>
     <string name="download_mobile_data">Скачивать через мобильный интернет</string>
     <string name="download_roaming">Скачивать в роуминге</string>
-    <string name="mpv_player_summary">Использовать экспериментальный проигрыватель mpv для воспроизведения видео. mpv поддерживает больше форматов видео, аудио и субтитров.</string>
     <string name="gestures">Жесты</string>
     <string name="player_gestures">Жесты проигрывателя</string>
     <string name="player_gestures_vb">Жесты громкости и яркости</string>
@@ -34,11 +32,8 @@
     <string name="theme_system">Как на устройстве</string>
     <string name="theme_light">Светлая</string>
     <string name="theme_dark">Тёмная</string>
-    <string name="pref_player_mpv_hwdec">Аппаратное декодирование</string>
-    <string name="pref_player_mpv_vo">Вывод видео</string>
     <string name="seek_back_increment">Шаг перемотки назад (мс)</string>
     <string name="settings_category_network">Сеть</string>
-    <string name="pref_player_mpv_ao">Вывод звука</string>
     <string name="seeking">Перемотка</string>
     <string name="player_gestures_zoom_summary">Ущипните, чтобы растянуть видео на весь экран</string>
     <string name="dynamic_colors">Динамические цвета</string>

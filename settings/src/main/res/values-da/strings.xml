@@ -7,7 +7,6 @@
     <string name="theme">Tema</string>
     <string name="about">Om</string>
     <string name="privacy_policy">Privatlivspolitik</string>
-    <string name="mpv_player">mpv player</string>
     <string name="dynamic_colors_summary">Brug Material You-dynamiske farver (kun tilgængeligt på Android 12+)</string>
     <string name="subtitles">Undertekster</string>
     <string name="dynamic_colors">Dynamiske farver</string>
@@ -28,7 +27,6 @@
     <string name="settings_cache_size">Cache-størrelse</string>
     <string name="download_mobile_data">Download med mobildata</string>
     <string name="download_roaming">Download ved roaming</string>
-    <string name="mpv_player_summary">Brug den eksperimentelle mpv-afspiller til at afspille videoer. mpv understøtter flere codecs til video, lyd og undertekster.</string>
     <string name="player_gestures_vb_summary">Swipe op og ned i højre side af skærmen for at ændre lydstyrke, og i venstre side for at ændre lysstyrke</string>
     <string name="player_brightness_remember">Husk lysstyrkeniveau</string>
     <string name="theme_light">Lyst</string>

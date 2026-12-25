@@ -80,15 +80,15 @@ If you change a flow, change its row and its tests as well.
 | Flow | What happens | Tests |
 |---|---|---|
 | Change a setting | Stored, and settings that depend on it are enabled | `SettingsTest` |
-| Edit the mpv configuration | Stored in the files of the app | `SettingsTest` |
+| Update from a version with mpv | The files and settings of mpv are removed once | `MpvCleanupWorkerTest` |
 
 ## Checked by hand
 
 These have no automated test. Check the ones that a change touches on a device or an emulator:
 
 - The layout of all screens on the phone and the TV, and the navigation between them
-- Decoding and showing video, audio and subtitles, with ExoPlayer and with mpv. Always check this after
-  a change of the target Android version, see `TARGET_SDK` in `Versions.kt`
+- Decoding and showing video, audio and subtitles, with ExoPlayer. Always check this after a change of
+  the target Android version, see `TARGET_SDK` in `Versions.kt`
 - Gestures, picture-in-picture, rotation, chapters, and the skip button in the player
 - The text of the label "From download" or "From server"
 - When Android really starts, stops or freezes the background download. The tests check what the app

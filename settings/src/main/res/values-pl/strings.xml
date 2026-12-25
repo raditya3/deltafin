@@ -4,7 +4,6 @@
     <string name="settings_use_cache_summary">Przechowuj obrazy w pamięci podręcznej by przyspieszyć ładowanie. Zadziała po ponownym uruchomieniu aplikacji.</string>
     <string name="settings_cache_size_message">Aplikacja zużyje tyle pamięci urządzenia by przechowywać obrazy z serwera Jellyfin. Większe wartości mogą być korzystne w wolnych sieciach.</string>
     <string name="download_mobile_data">Pobieraj używając danych komórkowych</string>
-    <string name="mpv_player_summary">Używaj eksperymentalnego odtwarzacza MPV do odtwarzania wideo. MPV wspiera więcej kodeków wideo, audio i napisów.</string>
     <string name="player_gestures_vb_summary">Przesuń w górę lub w dół po prawej stronie ekrany by zmienić głośność, po lewej stronie by zmienić jasność</string>
     <string name="settings_category_language">Język</string>
     <string name="settings_preferred_subtitle_language">Preferowany język napisów</string>
@@ -21,7 +20,6 @@
     <string name="theme">Motyw</string>
     <string name="about">Informacje</string>
     <string name="privacy_policy">Polityka prywatności</string>
-    <string name="mpv_player">Odtwarzacz MPV</string>
     <string name="download_roaming">Pobieraj w roamingu</string>
     <string name="gestures">Gesty</string>
     <string name="player_gestures">Gesty odtwarzacza</string>
@@ -31,7 +29,6 @@
     <string name="player_gestures_zoom_summary">Uszczypnij by wypełnić ekran</string>
     <string name="dynamic_colors">Dynamiczne kolory</string>
     <string name="dynamic_colors_summary">Użyj dynamicznych kolorów Material You (dostępne tylko w Android 12+)</string>
-    <string name="pref_player_mpv_hwdec">Dekodowanie sprzętowe</string>
     <string name="settings_category_network">Sieć</string>
     <string name="settings_request_timeout">Limit czasu żądania</string>
     <string name="settings_connect_timeout">Limit czasu łączenia</string>
@@ -42,8 +39,6 @@
     <string name="theme_system">Zgodnie z systemem</string>
     <string name="theme_light">Jasny</string>
     <string name="theme_dark">Ciemny</string>
-    <string name="pref_player_mpv_vo">Wyjście wideo</string>
-    <string name="pref_player_mpv_ao">Wyjście audio</string>
     <string name="seek_back_increment">Krok przesuwania wstecznego</string>
     <string name="seek_forward_increment">Krok przesuwania do przodu</string>
     <string name="player_gestures_seek">Gest przesuwania</string>

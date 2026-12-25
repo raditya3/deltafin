@@ -14,7 +14,6 @@
     <string name="settings_cache_size">Kích thước bộ nhớ đệm</string>
     <string name="theme">Chủ đề</string>
     <string name="about">Về</string>
-    <string name="mpv_player">Trình phát mpv</string>
     <string name="download_roaming">Tải về trong khi chuyển vung</string>
     <string name="gestures">Cử chỉ</string>
     <string name="player_gestures_zoom">Cử chỉ thu phóng</string>
@@ -33,15 +32,11 @@
     <string name="settings_category_network">Mạng</string>
     <string name="settings_request_timeout">Thời gian yêu cầu hết hạn</string>
     <string name="settings_socket_timeout">Thời gian socket hết hạn</string>
-    <string name="pref_player_mpv_hwdec">Giải mã phần cứng</string>
-    <string name="pref_player_mpv_vo">Đầu ra hình ảnh</string>
-    <string name="pref_player_mpv_ao">Đầu ra âm thanh</string>
     <string name="settings_preferred_subtitle_language">Ưu tiên ngôn ngữ phụ đề</string>
     <string name="settings_use_cache_summary">Lưu ảnh đệm lên bộ nhớ để giảm thời gian tải dữ liệu. Sẽ áp dụng ở lần chạy ứng dụng sau.</string>
     <string name="settings_cache_size_message">Ứng dụng này sẽ sử dụng số MB trên bộ nhớ của bạn để chứa ảnh từ máy chủ Jellyfin. Giá trị lớn có thể sẽ có lợi nếu đường truyền tới máy chủ chậm.</string>
     <string name="privacy_policy">Chính sách về quyền riêng tư</string>
     <string name="download_mobile_data">Tải về sử dụng mạng dữ liệu</string>
-    <string name="mpv_player_summary">Dùng trình phát mpv thử nghiệm để phát video. mpv hỗ trợ nhiều bộ giải mã hình ảnh, âm thanh và phụ đề hơn.</string>
     <string name="player_gestures">Cử chỉ trong trình xem</string>
     <string name="player_gestures_vb_summary">Vuốt lên và xuống ở phía bên phải màn hình để điều chỉnh âm lượng, và ở bên trái đề điều chỉnh độ sáng màn hình</string>
     <string name="dynamic_colors_summary">Dùng hệ thống đổi màu động của ngôn ngữ thiết kế Material You (chỉ khả dụng cho Android 12+)</string>

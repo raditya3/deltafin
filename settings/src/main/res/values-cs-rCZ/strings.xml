@@ -15,12 +15,8 @@
     <string name="theme">Téma</string>
     <string name="about">O aplikaci</string>
     <string name="privacy_policy">Zásady ochrany osobních údajů</string>
-    <string name="mpv_player">mpv přehrávač</string>
-    <string name="mpv_player_summary">Použít experimentální mpv přehrávač k přehrávání videí. mpv má podporu pro více video a audio kodeků a formátů titulků.</string>
     <string name="seeking">Posouvání</string>
     <string name="settings_category_network">Síť</string>
-    <string name="pref_player_mpv_hwdec">Hardwarové dekódování</string>
-    <string name="pref_player_mpv_vo">Výstup videa</string>
     <string name="theme_system">Podle systému</string>
     <string name="dynamic_colors">Dynamické barvy</string>
     <string name="dynamic_colors_summary">Použit dynamické barvy Material You (dostupné pouze v systému Android 12+)</string>
@@ -41,7 +37,6 @@
     <string name="theme_dark">Tmavé</string>
     <string name="seek_back_increment">Délka posunout zpět</string>
     <string name="amoled_theme_summary">Použít motiv AMOLED s čistě černým pozadím</string>
-    <string name="pref_player_mpv_ao">Výstup zvuku</string>
     <string name="offline_mode">Offline režim</string>
     <string name="extra_info_summary">Zobrazí podrobné informace o zvuku, videu a titulcích</string>
     <string name="settings_category_download">Stažené</string>

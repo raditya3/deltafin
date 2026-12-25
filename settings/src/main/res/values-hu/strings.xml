@@ -14,7 +14,6 @@
     <string name="theme">Téma</string>
     <string name="about">Rólunk</string>
     <string name="privacy_policy">Adatvédelmi nyilatkozat</string>
-    <string name="mpv_player">mpv lejátszó</string>
     <string name="download_roaming">Letöltés roaming közben</string>
     <string name="gestures">Gesztúrák</string>
     <string name="player_gestures">Lejátszó gesztúrák</string>
@@ -24,12 +23,9 @@
     <string name="settings_use_cache_summary">A képek gyorsidőtározása felgyorsítja a betöltést. Az alkalmazás újraindítása után lép életbe.</string>
     <string name="settings_cache_size_message">Az alkalmazás ennyi MB-nyi tárhelyet fog használni a Jellyfin szerverről letöltött képek raktározására. Nagyobb értékek hasznosabbak lehetnek lassabb hálozatokon.</string>
     <string name="download_mobile_data">Letöltés mobilhálozaton</string>
-    <string name="mpv_player_summary">Használd a kísérleti mpv lejátszót videók lejátszására. Az mpv több videó, hang, és felirat kódeket támogat.</string>
     <string name="player_gestures_vb_summary">Húzd az ujjad fel és le a képernyő jobb oldalán, hogy változtasd a hangerőt, és a bal oldalán, hogy változtasd a fényerőt</string>
     <string name="subtitles">Feliratok</string>
     <string name="seeking">Seekelés</string>
-    <string name="pref_player_mpv_vo">Videó kimenet</string>
-    <string name="pref_player_mpv_ao">Hang kimenet</string>
     <string name="player_gestures_vb">Hang és fény gesztusok</string>
     <string name="player_gestures_zoom">Zoom gesztus</string>
     <string name="player_gestures_zoom_summary">Nagyítással töltsd ki a kijelzőt</string>
@@ -41,7 +37,6 @@
     <string name="theme_system">Kövesd a rendszert</string>
     <string name="seek_forward_increment">Előre seekelési sebesség növekedése</string>
     <string name="settings_connect_timeout">Csatlakozási időtúllépés</string>
-    <string name="pref_player_mpv_hwdec">Hardveres dekódolás</string>
     <string name="settings_socket_timeout">Socket időtúllépése</string>
     <string name="settings_request_timeout">Lekérdezési idő túllépés</string>
     <string name="dynamic_colors">Dinamikus színek</string>

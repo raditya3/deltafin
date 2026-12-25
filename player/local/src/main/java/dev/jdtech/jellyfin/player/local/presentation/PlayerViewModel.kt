@@ -36,7 +36,6 @@ import dev.jdtech.jellyfin.player.local.data.LocalFirstDataSource
 import dev.jdtech.jellyfin.player.local.data.LocalFirstErrorPolicy
 import dev.jdtech.jellyfin.player.local.data.NotDownloadedException
 import dev.jdtech.jellyfin.player.local.domain.PlaylistManager
-import dev.jdtech.jellyfin.player.local.mpv.MPVPlayer
 import dev.jdtech.jellyfin.repository.JellyfinRepository
 import dev.jdtech.jellyfin.settings.domain.AppPreferences
 import dev.jdtech.jellyfin.settings.domain.Constants
@@ -72,7 +71,7 @@ constructor(
     private val database: ServerDatabaseDao,
     private val savedStateHandle: SavedStateHandle,
 ) : ViewModel(), Player.Listener {
-    val player: Player
+    val player: ExoPlayer
 
     private val _uiState =
         MutableStateFlow(
@@ -97,7 +96,7 @@ constructor(
                 when {
                     item == null -> null
                     // Both can be used, so the address doesn't say anything
-                    player is ExoPlayer && item.remoteSize > 0 -> origins[item.mediaSourceId]
+                    item.remoteSize > 0 -> origins[item.mediaSourceId]
                     else -> !item.mediaSourceUri.startsWith("http")
                 }
             }
@@ -173,63 +172,40 @@ constructor(
                 ),
         )
 
-        val playerBackend = appPreferences.getValue(appPreferences.playerBackend)
-        player =
-            when (playerBackend) {
-                "exoplayer" -> {
-                    val renderersFactory =
-                        DefaultRenderersFactory(application)
-                            .setExtensionRendererMode(
-                                DefaultRenderersFactory.EXTENSION_RENDERER_MODE_ON,
-                            )
-                    val dataSourceFactory =
-                        LocalFirstDataSource.Factory(
-                            DefaultDataSource.Factory(application),
-                            database,
-                        ) { sourceId, isLocal ->
-                            isReadLocally.update { it + (sourceId to isLocal) }
-                        }
-                    ExoPlayer.Builder(application, renderersFactory)
-                        .setMediaSourceFactory(
-                            DefaultMediaSourceFactory(application)
-                                .setDataSourceFactory(dataSourceFactory)
-                                .setLoadErrorHandlingPolicy(LocalFirstErrorPolicy()),
-                        )
-                        .setAudioAttributes(audioAttributes, true)
-                        .setTrackSelector(trackSelector)
-                        .setSeekBackIncrementMs(
-                            appPreferences.getValue(appPreferences.playerSeekBackInc),
-                        )
-                        .setSeekForwardIncrementMs(
-                            appPreferences.getValue(appPreferences.playerSeekForwardInc),
-                        )
-                        .setPauseAtEndOfMediaItems(true)
-                        .build()
-                }
-                "mpv" -> {
-                    MPVPlayer.Builder(application)
-                        .setAudioAttributes(audioAttributes, true)
-                        .setTrackSelectionParameters(trackSelector.parameters)
-                        .setSeekBackIncrementMs(
-                            appPreferences.getValue(appPreferences.playerSeekBackInc),
-                        )
-                        .setSeekForwardIncrementMs(
-                            appPreferences.getValue(appPreferences.playerSeekForwardInc),
-                        )
-                        .setPauseAtEndOfMediaItems(true)
-                        .setVideoOutput(appPreferences.getValue(appPreferences.playerMpvVo))
-                        .setAudioOutput(appPreferences.getValue(appPreferences.playerMpvAo))
-                        .setHwDec(appPreferences.getValue(appPreferences.playerMpvHwdec))
-                        .build()
-                }
-
-                else -> throw RuntimeException("$playerBackend is not a valid player backend")
+        val renderersFactory =
+            DefaultRenderersFactory(application)
+                .setExtensionRendererMode(
+                    DefaultRenderersFactory.EXTENSION_RENDERER_MODE_ON,
+                )
+        val dataSourceFactory =
+            LocalFirstDataSource.Factory(
+                DefaultDataSource.Factory(application),
+                database,
+            ) { sourceId, isLocal ->
+                isReadLocally.update { it + (sourceId to isLocal) }
             }
+        player =
+            ExoPlayer.Builder(application, renderersFactory)
+                .setMediaSourceFactory(
+                    DefaultMediaSourceFactory(application)
+                        .setDataSourceFactory(dataSourceFactory)
+                        .setLoadErrorHandlingPolicy(LocalFirstErrorPolicy()),
+                )
+                .setAudioAttributes(audioAttributes, true)
+                .setTrackSelector(trackSelector)
+                .setSeekBackIncrementMs(
+                    appPreferences.getValue(appPreferences.playerSeekBackInc),
+                )
+                .setSeekForwardIncrementMs(
+                    appPreferences.getValue(appPreferences.playerSeekForwardInc),
+                )
+                .setPauseAtEndOfMediaItems(true)
+                .build()
     }
 
     fun initializePlayer(itemId: UUID, itemKind: String, startFromBeginning: Boolean) {
         player.addListener(this)
-        (player as? ExoPlayer)?.addAnalyticsListener(
+        player.addAnalyticsListener(
             object : AnalyticsListener {
                 override fun onLoadError(
                     eventTime: AnalyticsListener.EventTime,
@@ -262,12 +238,6 @@ constructor(
 
             if (startItem == null) {
                 Timber.e("No start item, stopping player initialization")
-                return@launch
-            }
-
-            if (startItem.isPartialDownload && player !is ExoPlayer) {
-                showMessage(R.string.partial_download_unsupported_player)
-                eventsChannel.trySend(PlayerEvents.NavigateBack)
                 return@launch
             }
 
