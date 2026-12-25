@@ -82,6 +82,23 @@ If you change a flow, change its row and its tests as well.
 | Change a setting | Stored, and settings that depend on it are enabled | `SettingsTest` |
 | Update from a version with mpv | The files and settings of mpv are removed once | `MpvCleanupWorkerTest` |
 
+## Seerr (phone only)
+
+The user can connect a [Seerr](https://github.com/seerr-team/seerr) server to request new movies and
+shows. These tests also use a pretend Seerr server.
+
+| Flow | What happens | Tests |
+|---|---|---|
+| Connect | Completes the address and logs in with Quick Connect, confirmed with the Jellyfin account of the app. Explains when there is no Seerr | `SeerrRepositoryTest`, `SeerrViewModelsTest` |
+| Connect with a password | Only asked when Quick Connect isn't possible. Works with Jellyfin and Seerr accounts, the password isn't stored | `SeerrRepositoryTest`, `SeerrViewModelsTest` |
+| Session has expired | Logs in again once, otherwise asks the user to do it | `SeerrRepositoryTest` |
+| Disconnect, or remove the user | Removes the login, even if Seerr can't be reached. Every user has their own | `SeerrRepositoryTest`, `SeerrViewModelsTest` |
+| Discover | Shows the own requests, trending, popular and upcoming titles. The tab only exists when connected and online | `SeerrRepositoryTest`, `SeerrViewModelsTest` |
+| Search for new titles | Starts after a short pause in typing, and loads more at the end | `SeerrRepositoryTest`, `SeerrViewModelsTest` |
+| Request a movie or seasons | Offers what isn't requested or available yet, if the account is allowed to. Shows the reason when Seerr refuses it | `SeerrRepositoryTest`, `SeerrViewModelsTest` |
+| Cancel a request | Only own requests that nobody has decided about yet | `SeerrRepositoryTest`, `SeerrViewModelsTest` |
+| Open an available title | Goes to the movie or show in Jellyfin | `SeerrRepositoryTest` |
+
 ## Checked by hand
 
 These have no automated test. Check the ones that a change touches on a device or an emulator:

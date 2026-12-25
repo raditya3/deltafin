@@ -1,0 +1,126 @@
+package dev.jdtech.jellyfin.seerr.data
+
+import dev.jdtech.jellyfin.seerr.domain.SeerrDetails
+import dev.jdtech.jellyfin.seerr.domain.SeerrMedia
+import dev.jdtech.jellyfin.seerr.domain.SeerrMediaType
+import dev.jdtech.jellyfin.seerr.domain.SeerrSeason
+import dev.jdtech.jellyfin.seerr.domain.SeerrStatus
+import org.jellyfin.sdk.model.serializer.toUUIDOrNull
+
+private const val IMAGE_URL = "https://image.tmdb.org/t/p"
+
+private const val REQUEST_PENDING = 1
+private const val REQUEST_DECLINED = 3
+private const val REQUEST_FAILED = 4
+private const val REQUEST_COMPLETED = 5
+
+private const val PERMISSION_ADMIN = 1L shl 1
+private const val PERMISSION_REQUEST = 1L shl 5
+private const val PERMISSION_REQUEST_MOVIE = 1L shl 18
+private const val PERMISSION_REQUEST_SHOW = 1L shl 19
+
+private fun toStatus(mediaStatus: Int?): SeerrStatus? =
+    when (mediaStatus) {
+        2 -> SeerrStatus.REQUESTED
+        3 -> SeerrStatus.PROCESSING
+        4 -> SeerrStatus.PARTIALLY_AVAILABLE
+        5 -> SeerrStatus.AVAILABLE
+        6 -> SeerrStatus.BLOCKED
+        else -> null
+    }
+
+/** Null for persons and collections, which can't be requested. */
+internal fun MediaDto.toMedia(): SeerrMedia? =
+    SeerrMediaType.entries.find { it.key == mediaType }?.let(::toMedia)
+
+internal fun MediaDto.toMedia(type: SeerrMediaType) =
+    SeerrMedia(
+        id = id,
+        type = type,
+        title = title ?: name.orEmpty(),
+        year = (releaseDate ?: firstAirDate)?.take(4)?.ifBlank { null },
+        overview = overview.orEmpty(),
+        // Nobody has rated it yet
+        rating = voteAverage?.takeIf { it > 0 },
+        posterUrl = posterPath?.let { "$IMAGE_URL/w342$it" },
+        backdropUrl = backdropPath?.let { "$IMAGE_URL/w1280$it" },
+        status = toStatus(mediaInfo?.status),
+    )
+
+/** What has happened to the request is more useful than the status of the media. */
+internal fun RequestDto.toMedia(details: SeerrMedia): SeerrMedia =
+    details.copy(
+        status =
+            when (status) {
+                REQUEST_PENDING -> SeerrStatus.REQUESTED
+                REQUEST_DECLINED -> SeerrStatus.DECLINED
+                REQUEST_FAILED -> SeerrStatus.FAILED
+                else -> details.status
+            },
+    )
+
+internal fun MediaDto.toDetails(
+    type: SeerrMediaType,
+    user: UserDto,
+    settings: PublicSettingsDto,
+): SeerrDetails {
+    // The app doesn't request 4K versions, which are separate requests
+    val requests = mediaInfo?.requests.orEmpty().filter { !it.is4k }
+    val media = toMedia(type)
+    return SeerrDetails(
+        media = media,
+        genres = genres.mapNotNull { it.name },
+        runtimeMinutes = runtime?.takeIf { it > 0 },
+        seasons = toSeasons(requests, settings),
+        isAllowedToRequest = user.isAllowedToRequest(type),
+        canChooseSeasons = settings.partialRequestsEnabled,
+        pendingRequestIds =
+            requests
+                .filter { it.status == REQUEST_PENDING && it.requestedBy?.id == user.id }
+                .map { it.id },
+        jellyfinId =
+            mediaInfo
+                ?.jellyfinMediaId
+                ?.takeIf {
+                    media.status == SeerrStatus.AVAILABLE ||
+                        media.status == SeerrStatus.PARTIALLY_AVAILABLE
+                }
+                ?.toUUIDOrNull(),
+    )
+}
+
+/** Follows the rules of Seerr, which ignores seasons that are already requested or available. */
+private fun MediaDto.toSeasons(
+    requests: List<RequestDto>,
+    settings: PublicSettingsDto,
+): List<SeerrSeason> {
+    val available = mediaInfo?.seasons.orEmpty().associate { it.seasonNumber to it.status }
+    val requested =
+        requests
+            .filter { it.status != REQUEST_DECLINED && it.status != REQUEST_COMPLETED }
+            .flatMap { request -> request.seasons.map { it.seasonNumber } }
+            .toSet()
+    return seasons
+        .filter { it.episodeCount > 0 }
+        .filter { it.seasonNumber > 0 || settings.enableSpecialEpisodes }
+        .map { season ->
+            SeerrSeason(
+                number = season.seasonNumber,
+                name = season.name.orEmpty(),
+                status =
+                    toStatus(available[season.seasonNumber])
+                        ?: SeerrStatus.REQUESTED.takeIf { season.seasonNumber in requested },
+            )
+        }
+}
+
+private fun UserDto.isAllowedToRequest(type: SeerrMediaType): Boolean {
+    val allowed =
+        PERMISSION_ADMIN or
+            PERMISSION_REQUEST or
+            when (type) {
+                SeerrMediaType.MOVIE -> PERMISSION_REQUEST_MOVIE
+                SeerrMediaType.SHOW -> PERMISSION_REQUEST_SHOW
+            }
+    return permissions and allowed != 0L
+}

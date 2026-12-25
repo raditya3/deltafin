@@ -1,0 +1,37 @@
+package dev.jdtech.jellyfin.seerr.domain
+
+import kotlinx.coroutines.flow.Flow
+
+/** Finds and requests movies and shows with the Seerr account of the current Jellyfin user. */
+interface SeerrRepository {
+    val isConnected: Flow<Boolean>
+
+    suspend fun getAddress(): String?
+
+    /** Logs in without a password if Seerr uses the same Jellyfin server. */
+    suspend fun connect(address: String): SeerrConnection
+
+    suspend fun logIn(
+        address: String,
+        username: String,
+        password: String,
+        accountType: SeerrAccountType,
+    )
+
+    suspend fun disconnect()
+
+    suspend fun getList(list: SeerrList): List<SeerrMedia>
+
+    /** Pages start at 1. */
+    suspend fun search(query: String, page: Int): SeerrSearchPage
+
+    /** The latest ones first. */
+    suspend fun getOwnRequests(): List<SeerrMedia>
+
+    suspend fun getDetails(type: SeerrMediaType, id: Int): SeerrDetails
+
+    /** [seasons] is only used for shows. */
+    suspend fun request(type: SeerrMediaType, id: Int, seasons: List<Int>)
+
+    suspend fun cancelRequests(requestIds: List<Int>)
+}

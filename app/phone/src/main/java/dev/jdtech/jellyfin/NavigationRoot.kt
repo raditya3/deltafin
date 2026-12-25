@@ -59,6 +59,9 @@ import dev.jdtech.jellyfin.presentation.film.MovieScreen
 import dev.jdtech.jellyfin.presentation.film.PersonScreen
 import dev.jdtech.jellyfin.presentation.film.SeasonScreen
 import dev.jdtech.jellyfin.presentation.film.ShowScreen
+import dev.jdtech.jellyfin.presentation.seerr.DiscoverScreen
+import dev.jdtech.jellyfin.presentation.seerr.SeerrConnectScreen
+import dev.jdtech.jellyfin.presentation.seerr.SeerrDetailsScreen
 import dev.jdtech.jellyfin.presentation.settings.AboutScreen
 import dev.jdtech.jellyfin.presentation.settings.SettingsScreen
 import dev.jdtech.jellyfin.presentation.setup.addresses.ServerAddressesScreen
@@ -69,12 +72,16 @@ import dev.jdtech.jellyfin.presentation.setup.servers.ServersScreen
 import dev.jdtech.jellyfin.presentation.setup.users.UsersScreen
 import dev.jdtech.jellyfin.presentation.setup.welcome.WelcomeScreen
 import dev.jdtech.jellyfin.presentation.utils.LocalOfflineMode
+import dev.jdtech.jellyfin.seerr.R as SeerrR
+import dev.jdtech.jellyfin.seerr.domain.SeerrMediaType
+import dev.jdtech.jellyfin.seerr.presentation.SeerrAvailabilityViewModel
+import dev.jdtech.jellyfin.settings.R as SettingsR
 import dev.jdtech.jellyfin.setup.presentation.permission.PermissionAction
 import dev.jdtech.jellyfin.setup.presentation.permission.PermissionViewModel
 import java.util.UUID
 import kotlinx.coroutines.launch
 
-private val TOP_LEVEL_ROUTES = setOf(HomeRoute, MediaRoute, DownloadsRoute)
+private val TOP_LEVEL_ROUTES = setOf(HomeRoute, MediaRoute, DiscoverRoute, DownloadsRoute)
 private val GLOBAL_TRANSITION_SPEC = fadeIn(tween(300)) togetherWith fadeOut(tween(300))
 
 data class TabBarItem(
@@ -92,6 +99,13 @@ val mediaTab =
         title = CoreR.string.title_media,
         icon = CoreR.drawable.ic_library,
         route = MediaRoute,
+    )
+
+val discoverTab =
+    TabBarItem(
+        title = SeerrR.string.seerr_discover,
+        icon = SettingsR.drawable.ic_compass,
+        route = DiscoverRoute,
     )
 
 val downloadsTab =
@@ -205,14 +219,20 @@ private fun MainNavigation(
 ) {
     val scope = rememberCoroutineScope()
 
+    val seerrViewModel: SeerrAvailabilityViewModel = hiltViewModel()
+    val isSeerrConnected by seerrViewModel.isConnected.collectAsStateWithLifecycle()
+
+    val topLevelRoute = navigationState.topLevelRoute
+    // The tab stays until the user leaves it, otherwise the other tabs would be hidden as well
+    val showDiscover = isSeerrConnected || topLevelRoute == DiscoverRoute
     val navigationItems =
         when (isOfflineMode) {
-            false -> listOf(homeTab, mediaTab, downloadsTab)
+            false ->
+                listOfNotNull(homeTab, mediaTab, discoverTab.takeIf { showDiscover }, downloadsTab)
             true -> listOf(homeTab, downloadsTab)
         }
     val tabRoutes = navigationItems.map { it.route }
 
-    val topLevelRoute = navigationState.topLevelRoute
     val atTabRoot = navigationState.currentBackStack().last() == topLevelRoute
     val showBottomBar =
         atTabRoot &&
@@ -576,10 +596,44 @@ private fun EntryProviderScope<NavKey>.mainEntries(
             navigateToServers = dropUnlessResumed { navigator.navigate(ServersRoute) },
             navigateToUsers = dropUnlessResumed { navigator.navigate(UsersRoute) },
             navigateToAbout = dropUnlessResumed { navigator.navigate(AboutRoute) },
+            navigateToSeerr = dropUnlessResumed { navigator.navigate(SeerrConnectRoute) },
             navigateBack = dropUnlessResumed { navigator.goBack() },
         )
     }
     entry<AboutRoute> { AboutScreen(navigateBack = dropUnlessResumed { navigator.goBack() }) }
+    seerrEntries(navigator)
+}
+
+private fun EntryProviderScope<NavKey>.seerrEntries(navigator: Navigator) {
+    entry<DiscoverRoute> {
+        DiscoverScreen(
+            onMediaClick =
+                resumedAction { media ->
+                    navigator.navigate(SeerrDetailsRoute(type = media.type, id = media.id))
+                },
+            onConnectClick = dropUnlessResumed { navigator.navigate(SeerrConnectRoute) },
+        )
+    }
+    entry<SeerrConnectRoute> {
+        SeerrConnectScreen(navigateBack = dropUnlessResumed { navigator.goBack() })
+    }
+    entry<SeerrDetailsRoute> { key ->
+        SeerrDetailsScreen(
+            type = key.type,
+            id = key.id,
+            navigateBack = dropUnlessResumed { navigator.goBack() },
+            navigateHome = dropUnlessResumed { navigator.navigateHome() },
+            navigateToLibrary =
+                resumedAction { jellyfinId ->
+                    navigator.navigate(
+                        when (key.type) {
+                            SeerrMediaType.MOVIE -> MovieRoute(movieId = jellyfinId.toString())
+                            SeerrMediaType.SHOW -> ShowRoute(showId = jellyfinId.toString())
+                        },
+                    )
+                },
+        )
+    }
 }
 
 private fun navigateToItem(navigator: Navigator, item: FindroidItem) {

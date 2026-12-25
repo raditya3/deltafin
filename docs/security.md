@@ -13,6 +13,16 @@ Results of the review of the whole app in December 2026.
   else are rejected.
 - A download only uses the token of the server it was started on, and only sends it to that server.
 
+## Seerr
+
+- The session is stored in the private database like the token of Jellyfin, so it isn't in backups.
+  It is only sent to the Seerr server it belongs to, and never logged. The password isn't stored.
+- Seerr never gets the token of Jellyfin. For the login without a password, the app confirms a Quick
+  Connect code of the server at the entered address. That server can then act as the user in
+  Jellyfin, so the user should only enter the address of a Seerr server they trust.
+- HTTPS is tried first. If only HTTP works, the same limit as for Jellyfin applies, see below.
+- Posters and backdrops come from `image.tmdb.org`, which sees the IP address of the device.
+
 ## How releases are protected
 
 - The signing key and its passwords are GitHub secrets. Only the release job can read them, and it

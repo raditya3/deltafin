@@ -43,6 +43,7 @@ These screenshots are from Findroid.
     - Support provided by ExoPlayer FFmpeg extension
   - Subtitle codecs: SRT, VTT, SSA/ASS, PGSSUB
     - SSA/ASS has limited styling support see [this issue](https://github.com/google/ExoPlayer/issues/8435)
+- Request new movies and shows with [Seerr](https://github.com/seerr-team/seerr) (phone only)
 - Picture-in-picture mode
 - Media chapters
   - Timeline markers

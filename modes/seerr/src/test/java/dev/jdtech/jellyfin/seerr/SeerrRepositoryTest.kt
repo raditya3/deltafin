@@ -1,0 +1,391 @@
+package dev.jdtech.jellyfin.seerr
+
+import dev.jdtech.jellyfin.models.ExceptionUiText
+import dev.jdtech.jellyfin.models.UiText
+import dev.jdtech.jellyfin.models.User
+import dev.jdtech.jellyfin.seerr.data.SeerrHttpException
+import dev.jdtech.jellyfin.seerr.data.SeerrRepositoryImpl
+import dev.jdtech.jellyfin.seerr.data.SeerrServerFinder
+import dev.jdtech.jellyfin.seerr.domain.SeerrAccountType
+import dev.jdtech.jellyfin.seerr.domain.SeerrConnection
+import dev.jdtech.jellyfin.seerr.domain.SeerrList
+import dev.jdtech.jellyfin.seerr.domain.SeerrMediaType
+import dev.jdtech.jellyfin.seerr.domain.SeerrStatus
+import dev.jdtech.jellyfin.testing.TestEnvironment
+import dev.jdtech.jellyfin.testing.TestServer
+import java.util.UUID
+import kotlinx.coroutines.async
+import kotlinx.coroutines.awaitAll
+import kotlinx.coroutines.flow.first
+import kotlinx.coroutines.runBlocking
+import mockwebserver3.MockResponse
+import okhttp3.OkHttpClient
+import org.junit.After
+import org.junit.Assert.assertEquals
+import org.junit.Assert.assertFalse
+import org.junit.Assert.assertNotNull
+import org.junit.Assert.assertNull
+import org.junit.Assert.assertTrue
+import org.junit.Before
+import org.junit.Rule
+import org.junit.Test
+import org.junit.runner.RunWith
+import org.robolectric.RobolectricTestRunner
+
+/** Uses a pretend Seerr server next to the pretend Jellyfin server. */
+@RunWith(RobolectricTestRunner::class)
+class SeerrRepositoryTest {
+    @get:Rule val environment = TestEnvironment()
+
+    private val seerr = TestSeerrServer()
+    private lateinit var repository: SeerrRepositoryImpl
+
+    @Before
+    fun setUp() {
+        environment.logIn()
+        environment.server.overrides[AUTHORIZE] = { environment.server.json(true) }
+        seerr.isCodeConfirmed = {
+            environment.server.requestsTo(AUTHORIZE).any {
+                it.url.queryParameter("code") == "123456"
+            }
+        }
+        repository = createRepository()
+    }
+
+    @After fun tearDown() = seerr.close()
+
+    private fun createRepository(userId: UUID = TestEnvironment.USER_ID) =
+        SeerrRepositoryImpl(
+            environment.createApi().also { it.userId = userId },
+            environment.seerrDao,
+            environment.preferences,
+            OkHttpClient(),
+        )
+
+    private suspend fun account() = environment.seerrDao.getAccount(TestEnvironment.USER_ID)
+
+    private suspend fun getError(block: suspend () -> Unit): Int {
+        val error = runCatching { block() }.exceptionOrNull()
+        return ((error as ExceptionUiText).uiText as UiText.StringResource).resId
+    }
+
+    // Connect
+
+    @Test
+    fun `connects without a password`() = runBlocking {
+        assertFalse(repository.isConnected.first())
+
+        assertEquals(SeerrConnection.Connected, repository.connect(seerr.address))
+
+        assertTrue(repository.isConnected.first())
+        assertEquals(seerr.address, repository.getAddress())
+        assertEquals(seerr.session, account()!!.session)
+    }
+
+    @Test
+    fun `never sends the login of Jellyfin to Seerr`() = runBlocking {
+        repository.connect(seerr.address)
+        repository.getList(SeerrList.TRENDING)
+
+        for (request in seerr.requests) {
+            val content = "${request.url} ${request.headers} ${request.body?.utf8()}"
+            assertFalse(content, TestServer.TOKEN in content)
+            assertFalse(request.url.toString(), seerr.session in request.url.toString())
+        }
+        assertTrue(environment.server.requests.none { it.headers["Cookie"] != null })
+    }
+
+    @Test
+    fun `completes the address`() = runBlocking {
+        repository.connect(" ${seerr.host}/ ")
+        assertEquals(seerr.address, repository.getAddress())
+
+        fun candidates(input: String) = SeerrServerFinder.getCandidates(input).map { it.toString() }
+        assertEquals(
+            listOf("https://tv.home/", "http://tv.home/", "http://tv.home:5055/"),
+            candidates("tv.home"),
+        )
+        assertEquals(
+            listOf("https://tv.home:80/a", "http://tv.home/a"),
+            candidates("tv.home:80/a"),
+        )
+        assertEquals(listOf("https://tv.home/"), candidates("https://tv.home"))
+        assertEquals(emptyList<String>(), candidates("not an address"))
+    }
+
+    @Test
+    fun `uses the address that Seerr redirects to`() = runBlocking {
+        TestSeerrServer().use { old ->
+            old.overrides["/status"] = {
+                MockResponse.Builder()
+                    .code(301)
+                    .addHeader("Location", "${seerr.address}api/v1/status")
+                    .build()
+            }
+            repository.connect(old.address)
+        }
+        assertEquals(seerr.address, repository.getAddress())
+    }
+
+    @Test
+    fun `explains why it can't connect`() = runBlocking {
+        // Something else answers with a page
+        seerr.overrides["/status"] = { MockResponse.Builder().body("<html></html>").build() }
+        assertEquals(
+            R.string.seerr_error_not_found,
+            getError { repository.connect(seerr.address) },
+        )
+
+        seerr.overrides.clear()
+        seerr.isInitialized = false
+        assertEquals(
+            R.string.seerr_error_not_set_up,
+            getError { repository.connect(seerr.address) },
+        )
+        assertNull(account())
+    }
+
+    @Test
+    fun `asks for a password if Quick Connect is disabled`() = runBlocking {
+        seerr.hasQuickConnect = false
+
+        val connection = repository.connect(seerr.address)
+
+        assertEquals(
+            SeerrConnection.NeedsPassword(seerr.address, SeerrAccountType.entries),
+            connection,
+        )
+        assertNull(account())
+    }
+
+    @Test
+    fun `asks for a password if Seerr uses another Jellyfin server`() = runBlocking {
+        environment.server.failWith(AUTHORIZE, 404)
+        seerr.isCodeConfirmed = { false }
+
+        assertTrue(repository.connect(seerr.address) is SeerrConnection.NeedsPassword)
+    }
+
+    @Test
+    fun `logs in with both kinds of accounts`() = runBlocking {
+        seerr.hasCsrfProtection = true
+
+        repository.logIn(seerr.address, "Alex", "correct", SeerrAccountType.JELLYFIN)
+        assertNotNull(account())
+        val jellyfinLogin = seerr.requestsTo("auth/jellyfin", "POST").single().body!!.utf8()
+        assertTrue(jellyfinLogin, "\"username\":\"Alex\"" in jellyfinLogin)
+
+        repository.logIn(seerr.address, "a@example.com", "correct", SeerrAccountType.SEERR)
+        val localLogin = seerr.requestsTo("auth/local", "POST").single().body!!.utf8()
+        assertTrue(localLogin, "\"email\":\"a@example.com\"" in localLogin)
+    }
+
+    @Test
+    fun `explains why the login has failed`() = runBlocking {
+        suspend fun logIn(username: String, password: String) = getError {
+            repository.logIn(seerr.address, username, password, SeerrAccountType.JELLYFIN)
+        }
+
+        assertEquals(R.string.seerr_error_wrong_login, logIn("Alex", "wrong"))
+        assertEquals(R.string.seerr_error_no_access, logIn("unknown", "correct"))
+        assertNull(account())
+    }
+
+    @Test
+    fun `disconnects even if Seerr can't be reached`() = runBlocking {
+        repository.connect(seerr.address)
+        repository.disconnect()
+        assertEquals(1, seerr.requestsTo("auth/logout", "POST").size)
+        assertFalse(repository.isConnected.first())
+
+        repository.connect(seerr.address)
+        seerr.close()
+        repository.disconnect()
+        assertNull(account())
+    }
+
+    @Test
+    fun `belongs to one user`() = runBlocking {
+        val otherId = UUID(0, 9)
+        environment.database.insertUser(User(otherId, "Sam", TestServer.ID, "other-token"))
+        repository.connect(seerr.address)
+
+        assertNull(createRepository(otherId).getAddress())
+        environment.database.updateServerCurrentUser(TestServer.ID, otherId)
+        assertFalse(repository.isConnected.first())
+
+        environment.database.deleteUser(TestEnvironment.USER_ID)
+        assertNull(account())
+    }
+
+    // Session
+
+    @Test
+    fun `keeps the session after a restart`() = runBlocking {
+        repository.connect(seerr.address)
+
+        assertEquals("Sintel", createRepository().getList(SeerrList.TRENDING).single().title)
+        assertEquals(1, seerr.requestsTo(INITIATE, "POST").size)
+    }
+
+    @Test
+    fun `logs in again once when the session has expired`() = runBlocking {
+        seerr.hasCsrfProtection = true
+        repository.connect(seerr.address)
+        seerr.session = "s%3Asession2"
+
+        SeerrList.entries.map { async { repository.getList(it) } }.awaitAll()
+
+        assertEquals("s%3Asession2", account()!!.session)
+        assertEquals(2, seerr.requestsTo(INITIATE, "POST").size)
+    }
+
+    @Test
+    fun `reports an expired session that can't be renewed`() = runBlocking {
+        repository.connect(seerr.address)
+        seerr.session = "s%3Asession2"
+        seerr.hasQuickConnect = false
+
+        val error = getError { repository.getList(SeerrList.TRENDING) }
+
+        assertEquals(R.string.seerr_error_session_expired, error)
+        // The address is still needed to log in again
+        assertEquals(seerr.address, repository.getAddress())
+    }
+
+    @Test
+    fun `doesn't log in again when something isn't allowed`() = runBlocking {
+        repository.connect(seerr.address)
+        seerr.overrides["/request"] = { seerr.json("""{"message":"Quota exceeded."}""", 403) }
+
+        val error = runCatching { repository.request(SeerrMediaType.MOVIE, 10, emptyList()) }
+
+        assertEquals("Quota exceeded.", (error.exceptionOrNull() as SeerrHttpException).message)
+        assertEquals(1, seerr.requestsTo("request", "POST").size)
+        assertEquals(1, seerr.requestsTo(INITIATE, "POST").size)
+    }
+
+    // Find
+
+    @Test
+    fun `finds movies and shows`() = runBlocking {
+        repository.connect(seerr.address)
+
+        val result = repository.search(" wall·e & (2) + 100%? ", page = 1)
+
+        val (movie, show) = result.items
+        assertEquals("Sintel", movie.title)
+        assertEquals("2010", movie.year)
+        assertEquals("https://image.tmdb.org/t/p/w342/sintel.jpg", movie.posterUrl)
+        assertNull(movie.status)
+        assertEquals("Pioneer One", show.title)
+        assertNull(show.year)
+        assertEquals(SeerrStatus.PROCESSING, show.status)
+        assertEquals(2, result.items.size)
+        assertTrue(result.hasMore)
+        assertFalse(repository.search("wall", page = 2).hasMore)
+        // Seerr refuses special characters that aren't encoded
+        assertEquals(
+            "query=wall%C2%B7e%20%26%20%282%29%20%2B%20100%25%3F&page=1",
+            seerr.requestsTo("search").first().url.encodedQuery,
+        )
+    }
+
+    @Test
+    fun `lists the own requests`() = runBlocking {
+        repository.connect(seerr.address)
+
+        val requests = repository.getOwnRequests()
+
+        assertEquals("7", seerr.requestsTo("request").single().url.queryParameter("requestedBy"))
+        // One without details is left out, and a show is only listed once
+        assertEquals(listOf("Pioneer One", "Sintel"), requests.map { it.title })
+        assertEquals(
+            listOf(SeerrStatus.REQUESTED, SeerrStatus.DECLINED),
+            requests.map { it.status },
+        )
+    }
+
+    @Test
+    fun `shows a movie that can be requested`() = runBlocking {
+        repository.connect(seerr.address)
+
+        val details = repository.getDetails(SeerrMediaType.MOVIE, 10)
+
+        assertEquals(15, details.runtimeMinutes)
+        assertEquals(listOf("Fantasy"), details.genres)
+        assertTrue(details.canBeRequested && details.isAllowedToRequest)
+        assertNull(details.jellyfinId)
+    }
+
+    @Test
+    fun `shows which seasons can be requested`() = runBlocking {
+        repository.connect(seerr.address)
+
+        val details = repository.getDetails(SeerrMediaType.SHOW, 20)
+
+        assertEquals(
+            listOf(1 to SeerrStatus.AVAILABLE, 2 to SeerrStatus.REQUESTED, 3 to null, 4 to null),
+            details.seasons.map { it.number to it.status },
+        )
+        assertEquals(listOf(3, 4), details.requestableSeasons)
+        // Not the ones that are declined, for 4K or from somebody else
+        assertEquals(listOf(3), details.pendingRequestIds)
+        assertEquals("01234567-89ab-cdef-0123-456789abcdef", details.jellyfinId.toString())
+    }
+
+    @Test
+    fun `follows the permissions of the user`() = runBlocking {
+        seerr.permissions = 1 shl 18
+        repository.connect(seerr.address)
+
+        assertTrue(repository.getDetails(SeerrMediaType.MOVIE, 10).isAllowedToRequest)
+        assertFalse(repository.getDetails(SeerrMediaType.SHOW, 20).isAllowedToRequest)
+    }
+
+    // Request
+
+    @Test
+    fun `requests movies and seasons`() = runBlocking {
+        seerr.hasCsrfProtection = true
+        repository.connect(seerr.address)
+
+        repository.request(SeerrMediaType.MOVIE, 10, emptyList())
+        repository.request(SeerrMediaType.SHOW, 20, listOf(3, 4))
+
+        assertEquals(
+            listOf(
+                """{"mediaType":"movie","mediaId":10}""",
+                """{"mediaType":"tv","mediaId":20,"seasons":[3,4]}""",
+            ),
+            seerr.requestsTo("request", "POST").map { it.body!!.utf8() },
+        )
+    }
+
+    @Test
+    fun `reports when nothing was requested`() = runBlocking {
+        repository.connect(seerr.address)
+        seerr.overrides["/request"] = {
+            seerr.json("""{"message":"No seasons available to request"}""", 202)
+        }
+
+        val error = runCatching { repository.request(SeerrMediaType.SHOW, 20, listOf(1)) }
+
+        assertEquals("No seasons available to request", error.exceptionOrNull()?.message)
+    }
+
+    @Test
+    fun `cancels requests`() = runBlocking {
+        repository.connect(seerr.address)
+
+        repository.cancelRequests(listOf(3, 9))
+
+        assertEquals(1, seerr.requestsTo("request/3", "DELETE").size)
+        assertEquals(1, seerr.requestsTo("request/9", "DELETE").size)
+    }
+
+    private companion object {
+        const val AUTHORIZE = "/quickconnect/authorize"
+        const val INITIATE = "auth/jellyfin/quickconnect/initiate"
+    }
+}

@@ -1,0 +1,55 @@
+<resources>
+    <string name="seerr" translatable="false">Seerr</string>
+    <string name="seerr_connection">Seerr connection</string>
+    <string name="seerr_discover">Discover</string>
+    <string name="seerr_search">Search movies and shows</string>
+    <string name="seerr_clear_search">Clear search</string>
+    <string name="seerr_no_results">Nothing found</string>
+    <string name="seerr_section_requests">My requests</string>
+    <string name="seerr_section_trending">Trending</string>
+    <string name="seerr_section_popular_movies">Popular movies</string>
+    <string name="seerr_section_popular_shows">Popular shows</string>
+    <string name="seerr_section_upcoming_movies">Upcoming movies</string>
+    <string name="seerr_section_upcoming_shows">Upcoming shows</string>
+    <string name="seerr_status_requested">Requested</string>
+    <string name="seerr_status_processing">On its way</string>
+    <string name="seerr_status_partially_available">Partly available</string>
+    <string name="seerr_status_available">Available</string>
+    <string name="seerr_status_declined">Declined</string>
+    <string name="seerr_status_failed">Failed</string>
+    <string name="seerr_status_blocked">Blocked</string>
+    <string name="seerr_request">Request</string>
+    <string name="seerr_all_seasons">All seasons</string>
+    <plurals name="seerr_request_seasons">
+        <item quantity="one">Request %d season</item>
+        <item quantity="other">Request %d seasons</item>
+    </plurals>
+    <string name="seerr_request_not_allowed">Your Seerr account isn\'t allowed to request this. Ask the owner of the server.</string>
+    <string name="seerr_cancel_request">Cancel request</string>
+    <string name="seerr_cancel_request_message">Do you want to cancel your request?</string>
+    <string name="seerr_keep_request">Keep it</string>
+    <string name="seerr_open">Open in library</string>
+    <string name="seerr_connect">Connect</string>
+    <string name="seerr_connect_message">Request new movies and shows with your Seerr server. Enter its address to connect.</string>
+    <string name="seerr_connect_address">Seerr address</string>
+    <string name="seerr_connected">Connected to %s</string>
+    <string name="seerr_connected_message">Use the Discover tab to find and request movies and shows.</string>
+    <string name="seerr_reconnect">Log in again</string>
+    <string name="seerr_disconnect">Disconnect</string>
+    <string name="seerr_login_message">Seerr couldn\'t be connected automatically. Log in with your password instead. The app doesn\'t store it.</string>
+    <string name="seerr_login">Log in</string>
+    <string name="seerr_login_jellyfin">Jellyfin account</string>
+    <string name="seerr_login_seerr">Seerr account</string>
+    <string name="seerr_login_username">Username</string>
+    <string name="seerr_login_email">Email address</string>
+    <string name="seerr_login_password">Password</string>
+    <string name="seerr_change_address">Use another address</string>
+    <string name="seerr_error_not_found">No Seerr server was found at this address</string>
+    <string name="seerr_error_not_set_up">This Seerr server isn\'t set up yet</string>
+    <string name="seerr_error_no_login">This Seerr server doesn\'t allow a login that the app supports</string>
+    <string name="seerr_error_wrong_login">The username or password is wrong</string>
+    <string name="seerr_error_no_access">Your account has no access to Seerr yet. Ask the owner of the server.</string>
+    <string name="seerr_error_not_connected">Seerr isn\'t connected</string>
+    <string name="seerr_error_session_expired">Your Seerr login has expired. Connect it again.</string>
+    <string name="seerr_error_unreachable">Seerr can\'t be reached</string>
+</resources>

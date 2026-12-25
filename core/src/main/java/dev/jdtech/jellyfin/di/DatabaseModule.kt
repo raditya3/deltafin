@@ -9,6 +9,7 @@ import dagger.hilt.InstallIn
 import dagger.hilt.android.qualifiers.ApplicationContext
 import dagger.hilt.components.SingletonComponent
 import dev.jdtech.jellyfin.database.MIGRATION_6_7
+import dev.jdtech.jellyfin.database.SeerrDao
 import dev.jdtech.jellyfin.database.ServerDatabase
 import dev.jdtech.jellyfin.database.ServerDatabaseDao
 import javax.inject.Singleton
@@ -18,12 +19,17 @@ import javax.inject.Singleton
 object DatabaseModule {
     @Singleton
     @Provides
-    fun provideServerDatabaseDao(@ApplicationContext app: Context): ServerDatabaseDao {
+    fun provideServerDatabase(@ApplicationContext app: Context): ServerDatabase {
         return Room.databaseBuilder(app.applicationContext, ServerDatabase::class.java, "servers")
             .setDriver(AndroidSQLiteDriver())
             .addMigrations(MIGRATION_6_7)
             .fallbackToDestructiveMigration(dropAllTables = true)
             .build()
-            .getServerDatabaseDao()
     }
+
+    @Provides
+    fun provideServerDatabaseDao(database: ServerDatabase): ServerDatabaseDao =
+        database.getServerDatabaseDao()
+
+    @Provides fun provideSeerrDao(database: ServerDatabase): SeerrDao = database.getSeerrDao()
 }

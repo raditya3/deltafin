@@ -14,6 +14,7 @@ import kotlinx.serialization.json.jsonArray
 import kotlinx.serialization.json.jsonObject
 import kotlinx.serialization.json.jsonPrimitive
 import org.junit.Assert.assertEquals
+import org.junit.Assert.assertNull
 import org.junit.Test
 import org.junit.runner.RunWith
 import org.robolectric.RobolectricTestRunner
@@ -66,12 +67,19 @@ class DatabaseMigrationTest {
         assertEquals("My movie", dao.getMovie(TestItems.MOVIE_ID).name)
         assertEquals("/video", dao.getSource("source")!!.path)
         assertEquals(0, dao.getUnfinishedDownloads().size)
+        assertNull(database.getSeerrDao().getAccount(TestItems.MOVIE_ID))
         database.close()
     }
 
     @Test
     fun `keeps the data of the last version of Findroid`() {
         createDatabase(version = 8)
+        assertDataIsKept()
+    }
+
+    @Test
+    fun `keeps the data of versions without Seerr`() {
+        createDatabase(version = 9)
         assertDataIsKept()
     }
 

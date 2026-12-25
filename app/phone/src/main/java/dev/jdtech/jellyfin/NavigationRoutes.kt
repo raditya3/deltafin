@@ -2,6 +2,7 @@ package dev.jdtech.jellyfin
 
 import androidx.navigation3.runtime.NavKey
 import dev.jdtech.jellyfin.models.CollectionType
+import dev.jdtech.jellyfin.seerr.domain.SeerrMediaType
 import kotlinx.serialization.Serializable
 
 @Serializable data object WelcomeRoute : NavKey
@@ -49,3 +50,9 @@ data class CollectionRoute(val collectionId: String, val collectionName: String)
 @Serializable data class SettingsRoute(val indexes: List<Int>) : NavKey
 
 @Serializable data object AboutRoute : NavKey
+
+@Serializable data object DiscoverRoute : NavKey
+
+@Serializable data object SeerrConnectRoute : NavKey
+
+@Serializable data class SeerrDetailsRoute(val type: SeerrMediaType, val id: Int) : NavKey

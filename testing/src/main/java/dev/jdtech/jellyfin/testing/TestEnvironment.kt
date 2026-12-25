@@ -31,6 +31,9 @@ class TestEnvironment : ExternalResource() {
     val database
         get() = roomDatabase.getServerDatabaseDao()
 
+    val seerrDao
+        get() = roomDatabase.getSeerrDao()
+
     override fun before() {
         application = ApplicationProvider.getApplicationContext()
         // Identifies the device to the server, always exists on a real device

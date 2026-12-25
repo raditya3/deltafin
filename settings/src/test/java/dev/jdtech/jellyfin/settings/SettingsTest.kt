@@ -117,4 +117,12 @@ class SettingsTest {
         assertTrue(R.string.title_download in names(DeviceType.PHONE))
         assertFalse(R.string.title_download in names(DeviceType.TV))
     }
+
+    @Test
+    fun `offers Seerr on the phone only`() {
+        val seerr = R.string.settings_category_seerr
+
+        assertEquals(seerr, open().find<PreferenceCategory>(seerr).nameStringResource)
+        assertTrue(open(deviceType = DeviceType.TV).none { it.nameStringResource == seerr })
+    }
 }

@@ -21,6 +21,7 @@ These checks run for every commit. Releases are started by hand, and need them t
 
 - `app/phone`, `app/tv`: Two apps with their own Compose interface. Only the phone app has downloads.
 - `modes/film`, `setup`, `settings`: View models and logic that both apps share.
+- `modes/seerr`: Requests of new movies and shows with Seerr, only used by the phone app.
 - `core`: Dependency injection, downloads and background work.
 - `data`: Jellyfin API, repositories and the Room database.
 - `player/core`, `player/local`: ExoPlayer.

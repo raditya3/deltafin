@@ -9,6 +9,8 @@ sealed interface SettingsEvent {
 
     data object NavigateToAbout : SettingsEvent
 
+    data object NavigateToSeerr : SettingsEvent
+
     data class NavigateToSettings(val indexes: List<Int>) : SettingsEvent
 
     data class UpdateTheme(val theme: String) : SettingsEvent

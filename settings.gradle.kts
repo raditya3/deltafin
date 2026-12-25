@@ -10,6 +10,7 @@ include(":player:core")
 include(":player:local")
 include(":setup")
 include(":modes:film")
+include(":modes:seerr")
 include(":settings")
 include(":testing")
 
