@@ -11,6 +11,7 @@ import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.widthIn
+import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
@@ -105,6 +106,17 @@ fun SeerrHero(
                 content()
             }
         }
+    }
+}
+
+/** Keeps the space, so that nothing moves when the title is there. */
+@Composable
+fun SeerrHeroPlaceholder() {
+    Box(
+        modifier = Modifier.fillMaxWidth().height(heroHeight()),
+        contentAlignment = Alignment.Center,
+    ) {
+        CircularProgressIndicator()
     }
 }
 

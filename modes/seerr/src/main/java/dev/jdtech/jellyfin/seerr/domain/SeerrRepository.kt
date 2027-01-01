@@ -1,10 +1,17 @@
 package dev.jdtech.jellyfin.seerr.domain
 
+import java.util.UUID
 import kotlinx.coroutines.flow.Flow
 
 /** Finds and requests movies and shows with the Seerr account of the current Jellyfin user. */
 interface SeerrRepository {
     val isConnected: Flow<Boolean>
+
+    /** The Jellyfin user that the recommendations and requests belong to. */
+    val userId: UUID?
+
+    /** Grows when something is requested or cancelled, or another account is used. */
+    val changes: Int
 
     suspend fun getAddress(): String?
 

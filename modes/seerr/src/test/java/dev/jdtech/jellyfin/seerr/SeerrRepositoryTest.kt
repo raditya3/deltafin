@@ -525,8 +525,12 @@ class SeerrRepositoryTest {
         seerr.hasCsrfProtection = true
         repository.connect(seerr.address)
 
+        val changes = repository.changes
+
         repository.request(SeerrMediaType.MOVIE, 10, emptyList())
         repository.request(SeerrMediaType.SHOW, 20, listOf(3, 4))
+
+        assertEquals(changes + 2, repository.changes)
 
         assertEquals(
             listOf(
@@ -553,8 +557,11 @@ class SeerrRepositoryTest {
     fun `cancels requests`() = runBlocking {
         repository.connect(seerr.address)
 
+        val changes = repository.changes
+
         repository.cancelRequests(listOf(3, 9))
 
+        assertEquals(changes + 1, repository.changes)
         assertEquals(1, seerr.requestsTo("request/3", "DELETE").size)
         assertEquals(1, seerr.requestsTo("request/9", "DELETE").size)
     }

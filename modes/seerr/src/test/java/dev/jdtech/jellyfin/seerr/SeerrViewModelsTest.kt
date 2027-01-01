@@ -25,8 +25,11 @@ import dev.jdtech.jellyfin.seerr.presentation.discover.DiscoverViewModel
 import dev.jdtech.jellyfin.seerr.presentation.search.SeerrSearchViewModel
 import dev.jdtech.jellyfin.testing.MainDispatcherRule
 import java.io.IOException
+import java.util.UUID
+import kotlinx.coroutines.CompletableDeferred
 import kotlinx.coroutines.ExperimentalCoroutinesApi
 import kotlinx.coroutines.flow.MutableStateFlow
+import kotlinx.coroutines.test.advanceTimeBy
 import kotlinx.coroutines.test.advanceUntilIdle
 import kotlinx.coroutines.test.runTest
 import org.junit.Assert.assertEquals
@@ -112,17 +115,245 @@ class SeerrViewModelsTest {
     }
 
     @Test
-    fun `features a title with artwork that can be requested`() {
-        val available = media(2, SeerrStatus.AVAILABLE).copy(backdropUrl = "2")
-        val requestable = media(3).copy(backdropUrl = "3")
-        fun feature(vararg items: SeerrMedia): SeerrMedia? {
+    fun `features titles with artwork that can be requested`() {
+        val available = withArtwork(2, SeerrStatus.AVAILABLE)
+        val requestable = withArtwork(3)
+        fun feature(vararg items: SeerrMedia): List<SeerrMedia> {
             repository.lists[SeerrList.TRENDING] = { items.toList() }
-            return DiscoverViewModel(repository).apply { load() }.state.value.featured?.media
+            return DiscoverViewModel(repository).apply { load() }.featured()
         }
 
-        assertEquals(requestable, feature(media(1), available, requestable))
-        assertEquals(available, feature(media(1), available))
-        assertNull(feature(media(1)))
+        assertEquals(listOf(requestable), feature(media(1), available, requestable))
+        assertEquals(listOf(available), feature(media(1), available))
+        assertEquals(emptyList<SeerrMedia>(), feature(media(1)))
+    }
+
+    @Test
+    fun `features other titles every time`() {
+        repository.lists[SeerrList.TRENDING] = { (1..10).map { withArtwork(it) } }
+        val viewModel = DiscoverViewModel(repository)
+        viewModel.load()
+        val first = viewModel.featured()
+        val choice = viewModel.state.value.featuredChoice
+        assertEquals(5, first.toSet().size)
+
+        viewModel.changeFeatured()
+        val second = viewModel.featured()
+        assertEquals(5, second.toSet().size)
+        assertTrue(second.none { it in first })
+        assertTrue(viewModel.state.value.featuredChoice != choice)
+
+        viewModel.refresh()
+        assertTrue(viewModel.featured().none { it in second })
+    }
+
+    @Test
+    fun `starts with another title when there are only a few`() {
+        repository.lists[SeerrList.TRENDING] = { listOf(withArtwork(1), withArtwork(2)) }
+        val viewModel = DiscoverViewModel(repository)
+        viewModel.load()
+
+        repeat(10) {
+            val previous = viewModel.featured().first()
+            viewModel.changeFeatured()
+            assertEquals(2, viewModel.featured().size)
+            assertTrue(viewModel.featured().first() != previous)
+        }
+    }
+
+    @Test
+    fun `keeps the featured titles when the user returns`() {
+        repository.lists[SeerrList.TRENDING] = { (1..10).map { withArtwork(it) } }
+        val viewModel = DiscoverViewModel(repository)
+        viewModel.load()
+        val before = viewModel.featured()
+        val choice = viewModel.state.value.featuredChoice
+
+        // One was requested, and another one isn't in the lists anymore
+        val requested = before[0].copy(status = SeerrStatus.REQUESTED)
+        repository.changes++
+        repository.ownRequests = listOf(requested)
+        repository.lists[SeerrList.TRENDING] = {
+            (1..10).map { withArtwork(it) }.filter { it != before[0] && it != before[1] }
+        }
+        viewModel.load()
+
+        assertEquals(listOf(requested) + before.drop(1), viewModel.featured())
+        assertEquals(choice, viewModel.state.value.featuredChoice)
+    }
+
+    @Test
+    fun `keeps the featured titles when they can't be loaded again`() {
+        repository.recommendations = {
+            val items = (1..5).map { withArtwork(it) }
+            listOf(SeerrRecommendation("Arrival", isWatched = true, items))
+        }
+        repository.lists[SeerrList.TRENDING] = { (6..9).map { withArtwork(it) } }
+        val viewModel = DiscoverViewModel(repository)
+        viewModel.load()
+        val before = viewModel.state.value
+
+        repository.changes++
+        repository.recommendations = { throw IOException() }
+        viewModel.load()
+        assertEquals(before, viewModel.state.value)
+
+        // There are also none when Jellyfin can't tell what was watched
+        repository.changes++
+        repository.recommendations = { emptyList() }
+        viewModel.load()
+        assertEquals(before, viewModel.state.value)
+    }
+
+    @Test
+    fun `shows every list as soon as it is there`() = runTest {
+        repository.lists[SeerrList.TRENDING] = { listOf(withArtwork(1)) }
+        repository.recommendations = {
+            listOf(SeerrRecommendation("Arrival", isWatched = true, listOf(withArtwork(2))))
+        }
+        repository.recommendationsGate = CompletableDeferred()
+        val viewModel = DiscoverViewModel(repository)
+
+        viewModel.load()
+        assertEquals(
+            R.string.seerr_section_trending,
+            viewModel.state.value.sections.single().title,
+        )
+        // There is space for the large title, which waits for the recommendations
+        assertTrue(viewModel.state.value.isLoading && viewModel.state.value.hasFeatured)
+        assertTrue(viewModel.featured().isEmpty())
+
+        repository.recommendationsGate?.complete(Unit)
+        advanceUntilIdle()
+        assertEquals(
+            listOf(R.string.seerr_section_watched, R.string.seerr_section_trending),
+            viewModel.state.value.sections.map { it.title },
+        )
+        assertEquals(listOf(2, 1), viewModel.featured().map { it.id })
+        assertFalse(viewModel.state.value.isLoading)
+    }
+
+    @Test
+    fun `features other titles when the recommendations take long`() = runTest {
+        repository.lists[SeerrList.TRENDING] = { listOf(withArtwork(1)) }
+        repository.recommendations = {
+            listOf(SeerrRecommendation("Arrival", isWatched = true, listOf(withArtwork(2))))
+        }
+        repository.recommendationsGate = CompletableDeferred()
+        val viewModel = DiscoverViewModel(repository)
+
+        viewModel.load()
+        advanceTimeBy(DiscoverViewModel.MAX_WAIT_MILLIS + 1)
+        assertEquals(listOf(1), viewModel.featured().map { it.id })
+
+        // The one that the user sees stays, the others come after it
+        repository.recommendationsGate?.complete(Unit)
+        advanceUntilIdle()
+        assertEquals(listOf(1, 2), viewModel.featured().map { it.id })
+    }
+
+    @Test
+    fun `only loads again when something may be different`() {
+        repository.lists[SeerrList.TRENDING] = { listOf(media(1)) }
+        repository.genres = { listOf(SeerrGenre(1, "Drama", null)) }
+        repository.recommendations = {
+            listOf(SeerrRecommendation("Arrival", isWatched = true, listOf(media(2))))
+        }
+        var time = 1_000_000L
+        val viewModel = DiscoverViewModel(repository).apply { now = { time } }
+        fun callsOf(action: () -> Unit): Int {
+            val before = repository.calls
+            action()
+            return repository.calls - before
+        }
+
+        val all = callsOf { viewModel.load() }
+        assertTrue(all > SeerrList.entries.size)
+        assertEquals(0, callsOf { viewModel.load() })
+
+        val withoutGenres = all - SeerrMediaType.entries.size
+        repository.changes++
+        assertEquals(withoutGenres, callsOf { viewModel.load() })
+        assertEquals(withoutGenres, callsOf { viewModel.refresh() })
+        time += DiscoverViewModel.MAX_AGE_MILLIS
+        assertEquals(0, callsOf { viewModel.load() })
+        time++
+        assertEquals(withoutGenres, callsOf { viewModel.load() })
+    }
+
+    @Test
+    fun `only loads what is missing after an error`() {
+        repository.genres = { listOf(SeerrGenre(1, "Drama", null)) }
+        repository.recommendations = {
+            listOf(SeerrRecommendation("Arrival", isWatched = true, listOf(media(2))))
+        }
+        repository.lists[SeerrList.POPULAR_MOVIES] = { throw IOException() }
+        val viewModel = DiscoverViewModel(repository)
+        viewModel.load()
+        val calls = repository.calls
+
+        repository.lists[SeerrList.POPULAR_MOVIES] = { listOf(media(1)) }
+        viewModel.load()
+
+        assertEquals(calls + 1, repository.calls)
+        assertEquals(
+            R.string.seerr_section_popular_movies,
+            viewModel.state.value.sections.last().title,
+        )
+    }
+
+    @Test
+    fun `goes on loading while the user looks at a title`() = runTest {
+        repository.recommendations = {
+            listOf(SeerrRecommendation("Arrival", isWatched = true, listOf(media(2))))
+        }
+        repository.recommendationsGate = CompletableDeferred()
+        val viewModel = DiscoverViewModel(repository)
+        viewModel.load()
+        val calls = repository.calls
+
+        viewModel.load()
+        assertEquals(calls, repository.calls)
+
+        repository.recommendationsGate?.complete(Unit)
+        advanceUntilIdle()
+        assertEquals("Arrival", viewModel.state.value.sections.single().titleArgument)
+    }
+
+    @Test
+    fun `shows nothing of another user`() {
+        repository.recommendations = {
+            listOf(SeerrRecommendation("Arrival", isWatched = true, listOf(withArtwork(1))))
+        }
+        val viewModel = DiscoverViewModel(repository)
+        viewModel.load()
+        assertEquals(1, viewModel.featured().size)
+
+        repository.userId = UUID.randomUUID()
+        repository.error = IOException()
+        viewModel.load()
+
+        assertTrue(viewModel.state.value.sections.isEmpty())
+        assertTrue(viewModel.featured().isEmpty())
+    }
+
+    @Test
+    fun `features recommendations before other titles`() {
+        val recommended = (1..3).map { withArtwork(it) }
+        repository.recommendations = {
+            listOf(SeerrRecommendation("Arrival", isWatched = true, recommended))
+        }
+        // The first one is in both
+        repository.lists[SeerrList.TRENDING] = { (3..9).map { withArtwork(it) } }
+        val viewModel = DiscoverViewModel(repository)
+
+        viewModel.load()
+
+        val featured = viewModel.state.value.featured
+        assertEquals(recommended.toSet(), featured.take(3).map { it.media }.toSet())
+        assertTrue(featured.take(3).all { it.section.titleArgument == "Arrival" })
+        assertEquals(5, featured.map { it.media }.toSet().size)
+        assertTrue(featured.drop(3).all { it.section.title == R.string.seerr_section_trending })
     }
 
     @Test
@@ -135,12 +366,12 @@ class SeerrViewModelsTest {
             R.string.seerr_section_requests,
             viewModel.state.value.sections.single().title,
         )
-        assertNull(viewModel.state.value.featured)
+        assertTrue(viewModel.featured().isEmpty())
 
-        val popular = media(2).copy(backdropUrl = "2")
+        val popular = withArtwork(2)
         repository.lists[SeerrList.POPULAR_MOVIES] = { listOf(popular) }
-        viewModel.load()
-        assertEquals(popular, viewModel.state.value.featured?.media)
+        viewModel.refresh()
+        assertEquals(listOf(popular), viewModel.featured())
     }
 
     @Test
@@ -169,8 +400,8 @@ class SeerrViewModelsTest {
             ),
             state.sections.map { it.title to it.titleArgument },
         )
-        assertEquals(recommended, state.featured?.media)
-        assertEquals("Arrival", state.featured?.section?.titleArgument)
+        assertEquals(recommended, state.featured.first().media)
+        assertEquals("Arrival", state.featured.first().section.titleArgument)
     }
 
     @Test
@@ -385,7 +616,17 @@ class SeerrViewModelsTest {
     private fun media(id: Int, status: SeerrStatus? = null, type: SeerrMediaType = MOVIE) =
         SeerrMedia(id, type, "Title $id", null, "", null, null, null, status)
 
+    private fun withArtwork(id: Int, status: SeerrStatus? = null) =
+        media(id, status).copy(backdropUrl = "$id")
+
+    private fun DiscoverViewModel.featured() = state.value.featured.map { it.media }
+
     private inner class FakeRepository : SeerrRepository {
+        override var userId: UUID? = UUID.randomUUID()
+        override var changes = 0
+        /** How often anything was asked for. */
+        var calls = 0
+        var recommendationsGate: CompletableDeferred<Unit>? = null
         var error: Exception? = null
         var requestError: Exception? = null
         var connection: SeerrConnection = SeerrConnection.Connected
@@ -403,6 +644,7 @@ class SeerrViewModelsTest {
         override val isConnected = MutableStateFlow(false)
 
         private fun failIfNeeded() {
+            calls++
             error?.let { throw it }
         }
 
@@ -454,6 +696,7 @@ class SeerrViewModelsTest {
             requests: suspend () -> List<SeerrMedia>,
         ): List<SeerrRecommendation> {
             failIfNeeded()
+            recommendationsGate?.await()
             return recommendations(requests())
         }
 
