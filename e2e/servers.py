@@ -20,6 +20,7 @@ import random
 import re
 import threading
 import time
+import zlib
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 from pathlib import Path
 from urllib.parse import parse_qs, urlsplit
@@ -52,8 +53,26 @@ def stream(index, kind, **extra):
     return dict.fromkeys(flags, False) | dict(Index=index, Type=kind, Codec="h264") | extra
 
 
+def image(path, query):
+    """A PNG with stripes, scaled like the real server does it. Without a size it's the large original."""
+    width, height = (3840, 2160) if "/backdrop" in path else (800, 310) if "/logo" in path else (2000, 3000)
+    fill = [side / int(query[key]) for side, key in ((width, "fillWidth"), (height, "fillHeight")) if key in query]
+    fit = [side / int(query[key]) for side, key in ((width, "maxWidth"), (height, "maxHeight")) if key in query]
+    scale = max(1, min(fill) if fill else max(fit, default=1))
+    width, height = round(width / scale), round(height / scale)
+
+    def chunk(kind, data):
+        return len(data).to_bytes(4, "big") + kind + data + zlib.crc32(kind + data).to_bytes(4, "big")
+
+    row = b"\0" + bytes(60 + 120 * (x * 20 // width % 2) for x in range(width))
+    header = width.to_bytes(4, "big") + height.to_bytes(4, "big") + bytes((8, 0, 0, 0, 0))
+    print("-- image", path.rsplit("/images/")[1], f"{width}x{height}", flush=True)
+    return (b"\x89PNG\r\n\x1a\n" + chunk(b"IHDR", header) + chunk(b"IDAT", zlib.compress(row * height, 1))
+            + chunk(b"IEND", b""))
+
+
 def item(item_id, name, kind, **extra):
-    return dict(Id=item_id, Name=name, Type=kind, PlayAccess="Full", ImageTags={"Primary": "x"},
+    return dict(Id=item_id, Name=name, Type=kind, PlayAccess="Full", ImageTags={"Primary": "x", "Logo": "z"},
                 BackdropImageTags=["y"], UserData=user_data(item_id)) | extra
 
 
@@ -145,7 +164,10 @@ class Jellyfin(Handler):
             return self.answer(dict(User=user, AccessToken="test-token", ServerId=SERVER_ID))
         if path.endswith("/playbackinfo") and found:
             return self.answer(dict(MediaSources=found["MediaSources"], PlaySessionId="session"))
-        if "/images/" in path or "/trickplay/" in path:
+        if "/images/" in path:
+            return self.answer(image(path, query), kind="image/png",
+                               headers=[("Cache-Control", "public, max-age=31536000, immutable")])
+        if "/trickplay/" in path:
             return self.answer(b"", 404)
         if path.endswith(".srt"):
             return self.answer(b"1\n00:00:01,000 --> 00:00:04,000\nHello\n", kind="text/plain")

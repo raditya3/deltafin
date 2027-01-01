@@ -24,6 +24,7 @@ import com.google.android.material.color.DynamicColors
 import dagger.Lazy
 import dagger.hilt.android.HiltAndroidApp
 import dev.jdtech.jellyfin.download.DownloadScheduler
+import dev.jdtech.jellyfin.images.JellyfinImageSizeInterceptor
 import dev.jdtech.jellyfin.settings.domain.AppPreferences
 import dev.jdtech.jellyfin.utils.ReleaseTree
 import dev.jdtech.jellyfin.work.MpvCleanupWorker
@@ -84,6 +85,7 @@ class BaseApplication : Application(), Configuration.Provider, SingletonImageLoa
     override fun newImageLoader(context: PlatformContext): ImageLoader {
         return ImageLoader.Builder(context)
             .components {
+                add(JellyfinImageSizeInterceptor())
                 add(OkHttpNetworkFetcherFactory(cacheStrategy = { CacheControlCacheStrategy() }))
                 add(SvgDecoder.Factory())
             }

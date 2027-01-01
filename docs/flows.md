@@ -31,6 +31,7 @@ If you change a flow, change its row and its tests as well.
 | Libraries | Lists items, and remembers the sorting | `FilmViewModelsTest` |
 | Collections, favorites, downloads | Grouped by movies, shows and episodes | `FilmViewModelsTest` |
 | Movie, show, season, episode, person | Shows the details | `FilmViewModelsTest`, `JellyfinRepositoryTest` |
+| Posters, backdrops and logos | Loaded from Jellyfin in about the size they are shown, in a few steps so that stored images are used again. The server never enlarges them | `JellyfinImageSizeTest` |
 | Search | Finds items, and ignores an empty text | `FilmViewModelsTest`, `JellyfinRepositoryTest` |
 | Mark as played or favorite | Sent to the server right away, or kept for later when it can't be reached | `FilmViewModelsTest`, `JellyfinRepositoryTest` |
 | Server can't be reached | Shows an error with a retry button. Downloaded items are opened from the device | `FilmViewModelsTest`, `JellyfinRepositoryTest` |
@@ -40,6 +41,7 @@ If you change a flow, change its row and its tests as well.
 | Flow | What happens | Tests |
 |---|---|---|
 | Start a download | Stores the item, then gets the video, subtitles, images, segments and preview images | `DownloadFlowTest`, `DownloaderViewModelTest` |
+| Images of a download | At most 1920 x 1080 pixels, which is enough for posters and the top of a screen. Images that are already on the device are kept | `DownloadFlowTest`, `JellyfinImageSizeTest` |
 | Follow the progress | The button shows the progress, and why a download waits | `DownloaderViewModelTest`, `DownloadWaitReasonTest` |
 | Connection is lost | Continues at the same byte, never from the beginning | `ResumableFileDownloaderTest`, `DownloadFlowTest` |
 | App is closed or killed | The remaining downloads are scheduled again. The file is checked against the last safe position | `DownloadSchedulerTest`, `ResumableFileDownloaderTest` |

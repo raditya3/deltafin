@@ -2,6 +2,7 @@ package dev.jdtech.jellyfin.download
 
 import android.net.Uri
 import dev.jdtech.jellyfin.database.ServerDatabaseDao
+import dev.jdtech.jellyfin.images.downloadedImageUrl
 import dev.jdtech.jellyfin.models.DownloadDto
 import dev.jdtech.jellyfin.models.DownloadError
 import dev.jdtech.jellyfin.models.DownloadType
@@ -165,7 +166,12 @@ constructor(
         if (file.exists()) return DownloadStep.Done
 
         val partialFile = File(file.path + PARTIAL_DOWNLOAD_SUFFIX)
-        val result = downloader.download(uri.toString(), partialFile, TransferPosition()) {}
+        val result =
+            downloader.download(
+                downloadedImageUrl(uri.toString()),
+                partialFile,
+                TransferPosition(),
+            ) {}
         return when (result) {
             is TransferResult.Completed -> {
                 rename(partialFile, file)
