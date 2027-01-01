@@ -13,6 +13,13 @@ interface Downloader {
      */
     suspend fun downloadItem(item: FindroidItem, sourceId: String, storageIndex: Int = 0): UiText?
 
+    /**
+     * Adds all items to the download queue in this order, and starts it only once.
+     *
+     * @return The reason why an item can't be downloaded. The ones before it are added anyway.
+     */
+    suspend fun downloadItems(requests: List<DownloadRequest>, storageIndex: Int = 0): UiText?
+
     /** Stays paused until [resumeDownload] is called, also when the app is restarted. */
     suspend fun pauseDownload(sourceId: String)
 
@@ -27,6 +34,8 @@ interface Downloader {
 
     fun observeDownload(sourceId: String): Flow<DownloadProgress>
 }
+
+data class DownloadRequest(val item: FindroidItem, val sourceId: String)
 
 /**
  * @property status One of the statuses of [android.app.DownloadManager], 0 when there is no

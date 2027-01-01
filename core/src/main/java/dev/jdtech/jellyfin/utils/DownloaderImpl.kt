@@ -73,24 +73,45 @@ constructor(
         item: FindroidItem,
         sourceId: String,
         storageIndex: Int,
+    ): UiText? = downloadItems(listOf(DownloadRequest(item, sourceId)), storageIndex)
+
+    override suspend fun downloadItems(
+        requests: List<DownloadRequest>,
+        storageIndex: Int,
     ): UiText? =
         withContext(NonCancellable + Dispatchers.IO) {
+            // Different for every item, because it decides about the order
+            val queuedAt = System.currentTimeMillis()
+            var added = 0
             try {
-                if (database.getDownloadsBySourceId(sourceId).isNotEmpty()) {
-                    database.requeueFailedDownloads(sourceId)
-                    notifications.cancelResult(sourceId)
-                } else {
-                    val error = queueItem(item, sourceId, storageIndex)
-                    if (error != null) return@withContext error
+                val error = requests.firstNotNullOfOrNull { (item, sourceId) ->
+                    queueOrRetry(item, sourceId, storageIndex, queuedAt + added).also {
+                        if (it == null) added++
+                    }
                 }
-                scheduler.start()
-                null
+                if (added > 0) scheduler.start()
+                error
             } catch (e: Exception) {
                 Timber.e(e)
+                if (added > 0) scheduler.start()
                 e.message?.let { UiText.DynamicString(it) }
                     ?: UiText.StringResource(CoreR.string.unknown_error)
             }
         }
+
+    private suspend fun queueOrRetry(
+        item: FindroidItem,
+        sourceId: String,
+        storageIndex: Int,
+        queuedAt: Long,
+    ): UiText? {
+        if (database.getDownloadsBySourceId(sourceId).isEmpty()) {
+            return queueItem(item, sourceId, storageIndex, queuedAt)
+        }
+        database.requeueFailedDownloads(sourceId)
+        notifications.cancelResult(sourceId)
+        return null
+    }
 
     override suspend fun pauseDownload(sourceId: String) =
         withContext(NonCancellable + Dispatchers.IO) {
@@ -114,6 +135,7 @@ constructor(
         item: FindroidItem,
         sourceId: String,
         storageIndex: Int,
+        queuedAt: Long,
     ): UiText? {
         val existingPath = database.getSource(sourceId)?.path
         if (existingPath != null && !existingPath.endsWith(PARTIAL_DOWNLOAD_SUFFIX)) {
@@ -161,7 +183,6 @@ constructor(
                 add(DownloadType.TRICKPLAY)
             }
         }
-        val queuedAt = System.currentTimeMillis()
         database.insertDownloads(
             source = source.toFindroidSourceDto(item.id, path),
             userData = item.toFindroidUserDataDto(userId),
@@ -177,6 +198,7 @@ constructor(
                             path.takeIf {
                                 type == DownloadType.METADATA || type == DownloadType.VIDEO
                             },
+                        totalBytes = if (type == DownloadType.METADATA) source.size else 0,
                         queuedAt = queuedAt,
                     )
                 },

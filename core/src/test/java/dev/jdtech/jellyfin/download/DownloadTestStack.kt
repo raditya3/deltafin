@@ -6,6 +6,7 @@ import androidx.work.Configuration
 import androidx.work.WorkManager
 import androidx.work.testing.SynchronousExecutor
 import androidx.work.testing.WorkManagerTestInitHelper
+import dev.jdtech.jellyfin.repository.JellyfinRepository
 import dev.jdtech.jellyfin.repository.JellyfinRepositoryImpl
 import dev.jdtech.jellyfin.testing.TestEnvironment
 import dev.jdtech.jellyfin.utils.DownloaderImpl
@@ -97,6 +98,9 @@ class DownloadTestStack(environment: TestEnvironment, processor: DownloadPartPro
             network,
             notifications,
         )
+
+    fun createEpisodeDownloads(repository: JellyfinRepository) =
+        EpisodeDownloads(repository, database, downloader, storage, conditions, network)
 
     val files: List<File>
         get() =

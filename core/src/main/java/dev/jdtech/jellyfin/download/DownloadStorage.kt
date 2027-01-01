@@ -27,6 +27,14 @@ class DownloadStorage @Inject constructor(@param:ApplicationContext private val 
     fun getVolume(index: Int): File? =
         context.getExternalFilesDirs(null).getOrNull(index)?.takeIf(::isAvailable)
 
+    /** Every storage that can be used right now, with the index for [getVolume]. */
+    fun getVolumes(): List<IndexedValue<File>> =
+        context.getExternalFilesDirs(null).withIndex().mapNotNull { (index, file) ->
+            file?.takeIf(::isAvailable)?.let { IndexedValue(index, it) }
+        }
+
+    fun isRemovable(volume: File): Boolean = Environment.isExternalStorageRemovable(volume)
+
     fun isAvailable(file: File): Boolean =
         Environment.getExternalStorageState(file) == Environment.MEDIA_MOUNTED
 

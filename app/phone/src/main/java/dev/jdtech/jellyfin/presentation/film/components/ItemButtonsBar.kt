@@ -60,6 +60,7 @@ fun ItemButtonsBar(
     modifier: Modifier = Modifier,
     downloaderState: DownloaderState? = null,
     canPlay: Boolean = true,
+    onDownloadEpisodesClick: (() -> Unit)? = null,
 ) {
     val context = LocalContext.current
     val activity = LocalActivity.current
@@ -190,6 +191,7 @@ fun ItemButtonsBar(
                         }
                     }
                 }
+                onDownloadEpisodesClick?.let { DownloadEpisodesButton(onClick = it) }
             }
             if (downloaderState != null) {
                 AnimatedVisibility(downloaderState.isDownloading) {
@@ -252,7 +254,7 @@ fun ItemButtonsBar(
 }
 
 /** The download starts regardless of the answer, the system stops asking after two refusals. */
-private fun Activity.requestNotificationPermission() {
+internal fun Activity.requestNotificationPermission() {
     if (
         Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU &&
             checkSelfPermission(Manifest.permission.POST_NOTIFICATIONS) !=
