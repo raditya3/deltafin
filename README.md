@@ -23,7 +23,7 @@ Deltafin requires Jellyfin server version 12.0 or higher.
 - Has its own app ID, so it can be installed next to Findroid
 
 ## Download
-Get the latest version from [Releases](https://github.com/raditya3/deltafin/releases/latest). Most phones need the `arm64-v8a` file.
+Deltafin is still an alpha. Get the newest version from [Releases](https://github.com/raditya3/deltafin/releases). Most phones need the `arm64-v8a` file.
 
 ## Screenshots
 These screenshots are from Findroid.
@@ -59,7 +59,7 @@ Every commit is checked: formatting, unit tests and debug builds. The check "Bui
 
 A release is only made by hand. Open the [Release workflow](https://github.com/raditya3/deltafin/actions/workflows/release.yaml), select "Run workflow" and the branch `main`. If all checks pass, the signed app is added to [Releases](https://github.com/raditya3/deltafin/releases).
 
-Every release gets its version by itself, from the commits since the one before it: `feat!:` or `BREAKING CHANGE:` raises the first number, `feat:` the second one, and anything else the third one. Without new commits there is no release.
+Every release gets its version by itself, from the commits since the one before it: `feat:`, `feat!:` or `BREAKING CHANGE:` raises the second number, and anything else the third one. The first one stays 0 while the app is an alpha, and every release is marked as a pre-release. Without new commits there is no release.
 
 The changelog is made from the same commits. Features and fixes get their own list, changes with `!` come first and with the text of their commit, and everything else is folded at the end. It is shown on the page of the workflow run before the app is built.
 
