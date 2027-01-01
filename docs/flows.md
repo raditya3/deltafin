@@ -66,13 +66,14 @@ If you change a flow, change its row and its tests as well.
 | Reach the missing part offline | Reports that it isn't downloaded yet | `LocalFirstDataSourceTest` |
 | Label "From download" or "From server" | Follows where the bytes come from. The text itself is checked by hand | `LocalFirstReaderTest`, `LocalFirstDataSourceTest` |
 | Preview images while seeking | Loaded from the device when they are downloaded | `JellyfinRepositoryTest` |
-| Stop playback | Stores the position. Counts as watched near the end | `JellyfinRepositoryTest` |
+| Stop playback | Stores the position, except for the first 5%. Counts as watched near the end | `JellyfinRepositoryTest` |
 
 ## Offline
 
 | Flow | What happens | Tests |
 |---|---|---|
 | Offline mode | Lists and searches the downloads, and finds the next episode | `JellyfinRepositoryTest` |
+| Continue watching without a connection | The home screen lists the downloads that were started, also when offline mode is off | `FilmViewModelsTest`, `JellyfinRepositoryTest` |
 | Watch without a connection | The position is kept, and sent once when the server is back | `JellyfinRepositoryTest`, `SyncWorkerTest` |
 
 ## Settings

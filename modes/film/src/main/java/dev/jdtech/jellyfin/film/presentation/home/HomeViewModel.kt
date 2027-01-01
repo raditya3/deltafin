@@ -10,6 +10,7 @@ import dev.jdtech.jellyfin.models.HomeItem
 import dev.jdtech.jellyfin.models.HomeSection
 import dev.jdtech.jellyfin.models.UiText
 import dev.jdtech.jellyfin.repository.JellyfinRepository
+import dev.jdtech.jellyfin.repository.LocalFallback
 import dev.jdtech.jellyfin.settings.domain.AppPreferences
 import dev.jdtech.jellyfin.utils.toView
 import java.util.UUID
@@ -26,6 +27,7 @@ class HomeViewModel
 @Inject
 constructor(
     val repository: JellyfinRepository,
+    private val localFallback: LocalFallback,
     val appPreferences: AppPreferences,
     val database: ServerDatabaseDao,
 ) : ViewModel() {
@@ -102,7 +104,7 @@ constructor(
             return
         }
 
-        val resumeItems = repository.getResumeItems()
+        val resumeItems = localFallback.load { it.getResumeItems() }
 
         val section =
             if (resumeItems.isEmpty()) {

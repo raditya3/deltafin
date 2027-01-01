@@ -29,12 +29,14 @@ import dev.jdtech.jellyfin.models.FindroidItem
 import dev.jdtech.jellyfin.models.FindroidPerson
 import dev.jdtech.jellyfin.models.SortBy
 import dev.jdtech.jellyfin.models.SortOrder
+import dev.jdtech.jellyfin.models.toFindroidMovieDto
 import dev.jdtech.jellyfin.repository.JellyfinRepository
 import dev.jdtech.jellyfin.repository.JellyfinRepositoryOfflineImpl
 import dev.jdtech.jellyfin.repository.LocalFallback
 import dev.jdtech.jellyfin.testing.MainDispatcherRule
 import dev.jdtech.jellyfin.testing.TestEnvironment
 import dev.jdtech.jellyfin.testing.TestItems
+import dev.jdtech.jellyfin.testing.TestServer
 import dev.jdtech.jellyfin.testing.unused
 import java.util.UUID
 import kotlinx.coroutines.flow.Flow
@@ -43,6 +45,7 @@ import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.flow.flowOf
 import kotlinx.coroutines.runBlocking
 import kotlinx.coroutines.withTimeout
+import org.jellyfin.sdk.api.client.exception.ApiClientException
 import org.jellyfin.sdk.model.api.BaseItemDto
 import org.jellyfin.sdk.model.api.BaseItemKind
 import org.jellyfin.sdk.model.api.ItemFields
@@ -189,6 +192,14 @@ class FilmViewModelsTest {
             VideoMetadataParser,
         )
 
+    private fun homeViewModel() =
+        HomeViewModel(
+            repository,
+            localFallback,
+            environment.preferences,
+            environment.database,
+        )
+
     private fun episodeViewModel() =
         EpisodeViewModel(
             repository,
@@ -300,7 +311,7 @@ class FilmViewModelsTest {
     fun `shows the sections of the home screen that the user has chosen`() {
         environment.logIn()
         environment.preferences.setValue(environment.preferences.homeNextUp, false)
-        val viewModel = HomeViewModel(repository, environment.preferences, environment.database)
+        val viewModel = homeViewModel()
 
         viewModel.loadData()
 
@@ -309,6 +320,33 @@ class FilmViewModelsTest {
         assertEquals(1, state.resumeSection!!.homeSection.items.size)
         assertNotNull(state.suggestionsSection)
         assertNull(state.nextUpSection)
+    }
+
+    @Test
+    fun `continues with the downloads when the server can't be reached`() {
+        environment.logIn()
+        runBlocking {
+            val database = environment.database
+            for ((id, name) in listOf(UUID(1, 1) to "Started", UUID(1, 2) to "Not started")) {
+                val movie = TestItems.movie(id).copy(name = name)
+                database.insertMovie(movie.toFindroidMovieDto(TestServer.ID))
+                database.getUserDataOrCreateNew(id, TestEnvironment.USER_ID)
+            }
+            database.setPlaybackPositionTicks(UUID(1, 1), TestEnvironment.USER_ID, 500)
+        }
+        val error = ApiClientException("no connection")
+        repository.error = error
+        val viewModel = homeViewModel()
+
+        viewModel.loadData()
+
+        val state = viewModel.state.waitFor { !it.isLoading && it.server != null }
+        assertEquals(
+            listOf("Started"),
+            state.resumeSection!!.homeSection.items.map { it.name },
+        )
+        // The other sections still need the server
+        assertSame(error, state.error)
     }
 
     @Test

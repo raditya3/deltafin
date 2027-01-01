@@ -164,6 +164,21 @@ class JellyfinRepositoryTest {
     }
 
     @Test
+    fun `keeps the position from the same percentage as the server`() = runBlocking {
+        storeMovie()
+        offline.getMovie(TestItems.MOVIE_ID)
+        for (repository in listOf(online, offline)) {
+            repository.postPlaybackStop(TestItems.MOVIE_ID, 50, playedPercentage = 5)
+            assertEquals(50, userData().playbackPositionTicks)
+            assertEquals(listOf("Test movie"), offline.getResumeItems().map { it.name })
+
+            repository.postPlaybackStop(TestItems.MOVIE_ID, 49, playedPercentage = 4)
+            assertEquals(0, userData().playbackPositionTicks)
+            assertTrue(offline.getResumeItems().isEmpty())
+        }
+    }
+
+    @Test
     fun `sends changes right away when there is a connection`() = runBlocking {
         storeMovie()
         offline.getMovie(TestItems.MOVIE_ID)

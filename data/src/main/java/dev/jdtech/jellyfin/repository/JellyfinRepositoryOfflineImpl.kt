@@ -238,7 +238,7 @@ class JellyfinRepositoryOfflineImpl(
     ) {
         withContext(Dispatchers.IO) {
             when {
-                playedPercentage < 10 -> {
+                playedPercentage < MIN_RESUME_PERCENTAGE -> {
                     database.setPlaybackPositionTicks(itemId, jellyfinApi.userId!!, 0)
                     database.setPlayed(jellyfinApi.userId!!, itemId, false)
                 }

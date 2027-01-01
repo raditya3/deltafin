@@ -20,6 +20,9 @@ import org.jellyfin.sdk.model.api.ItemFields
 import org.jellyfin.sdk.model.api.PublicSystemInfo
 import org.jellyfin.sdk.model.api.UserConfiguration
 
+/** Below this the position is not kept, the same as the default of the Jellyfin server. */
+internal const val MIN_RESUME_PERCENTAGE = 5
+
 interface JellyfinRepository {
     suspend fun getPublicSystemInfo(): PublicSystemInfo
 
