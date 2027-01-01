@@ -21,6 +21,7 @@ import dev.jdtech.jellyfin.settings.domain.AppPreferences
 import java.io.IOException
 import java.time.LocalDate
 import java.util.UUID
+import java.util.concurrent.atomic.AtomicInteger
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.ExperimentalCoroutinesApi
 import kotlinx.coroutines.async
@@ -60,6 +61,13 @@ class SeerrRepositoryImpl(
             if (serverId == null) flowOf(false) else database.observeIsConnected(serverId)
         }
 
+    override val userId: UUID?
+        get() = jellyfinApi.userId
+
+    private val changeCount = AtomicInteger()
+    override val changes: Int
+        get() = changeCount.get()
+
     override suspend fun getAddress(): String? =
         jellyfinApi.userId?.let { database.getAccount(it) }?.address
 
@@ -74,6 +82,7 @@ class SeerrRepositoryImpl(
 
         if (settings.mediaServerType == JELLYFIN && logInWithQuickConnect(client)) {
             save(userId, client)
+            changeCount.incrementAndGet()
             return SeerrConnection.Connected
         }
         val accountTypes = buildList {
@@ -114,6 +123,7 @@ class SeerrRepositoryImpl(
             }
         }
         save(userId, client)
+        changeCount.incrementAndGet()
     }
 
     override suspend fun disconnect() {
@@ -127,6 +137,7 @@ class SeerrRepositoryImpl(
         }
         database.deleteAccount(session.account.userId)
         lastSession = null
+        changeCount.incrementAndGet()
     }
 
     override suspend fun getList(list: SeerrList): List<SeerrMedia> {
@@ -232,7 +243,7 @@ class SeerrRepositoryImpl(
         }
     }
 
-    override suspend fun request(type: SeerrMediaType, id: Int, seasons: List<Int>) {
+    override suspend fun request(type: SeerrMediaType, id: Int, seasons: List<Int>) = change {
         send {
             it.postWithoutResult(
                 "request",
@@ -247,8 +258,17 @@ class SeerrRepositoryImpl(
         }
     }
 
-    override suspend fun cancelRequests(requestIds: List<Int>) = send { client ->
-        requestIds.forEach { client.delete("request/$it") }
+    override suspend fun cancelRequests(requestIds: List<Int>) = change {
+        send { client -> requestIds.forEach { client.delete("request/$it") } }
+    }
+
+    /** Also counts an error, because the answer can get lost after the server has done it. */
+    private suspend fun change(block: suspend () -> Unit) {
+        try {
+            block()
+        } finally {
+            changeCount.incrementAndGet()
+        }
     }
 
     private suspend fun SeerrClient.getRequestedMedia(request: RequestDto): SeerrMedia? {

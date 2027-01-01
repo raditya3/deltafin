@@ -1,7 +1,7 @@
 package dev.jdtech.jellyfin.presentation.seerr
 
 import androidx.activity.compose.BackHandler
-import androidx.compose.foundation.clickable
+import androidx.activity.compose.LocalActivity
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.PaddingValues
@@ -19,14 +19,16 @@ import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Surface
-import androidx.compose.material3.Text
 import androidx.compose.material3.pulltorefresh.PullToRefreshBox
 import androidx.compose.material3.pulltorefresh.PullToRefreshDefaults
 import androidx.compose.material3.pulltorefresh.rememberPullToRefreshState
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.key
 import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
@@ -35,7 +37,6 @@ import androidx.compose.ui.draw.drawBehind
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.platform.LocalLayoutDirection
 import androidx.compose.ui.res.stringResource
-import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.tooling.preview.Preview
 import androidx.compose.ui.tooling.preview.PreviewLightDark
 import androidx.compose.ui.tooling.preview.PreviewScreenSizes
@@ -43,25 +44,23 @@ import androidx.compose.ui.unit.Density
 import androidx.compose.ui.unit.dp
 import androidx.hilt.lifecycle.viewmodel.compose.hiltViewModel
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
-import dev.jdtech.jellyfin.core.R as CoreR
 import dev.jdtech.jellyfin.models.UiText
-import dev.jdtech.jellyfin.presentation.seerr.components.SeerrButton
 import dev.jdtech.jellyfin.presentation.seerr.components.SeerrError
-import dev.jdtech.jellyfin.presentation.seerr.components.SeerrFacts
+import dev.jdtech.jellyfin.presentation.seerr.components.SeerrFeatured
 import dev.jdtech.jellyfin.presentation.seerr.components.SeerrFilterBar
 import dev.jdtech.jellyfin.presentation.seerr.components.SeerrFilterSheet
 import dev.jdtech.jellyfin.presentation.seerr.components.SeerrGenreCard
-import dev.jdtech.jellyfin.presentation.seerr.components.SeerrHero
+import dev.jdtech.jellyfin.presentation.seerr.components.SeerrHeroPlaceholder
 import dev.jdtech.jellyfin.presentation.seerr.components.SeerrMediaGrid
 import dev.jdtech.jellyfin.presentation.seerr.components.SeerrRow
 import dev.jdtech.jellyfin.presentation.seerr.components.SeerrSearchField
 import dev.jdtech.jellyfin.presentation.seerr.components.StatusBarScrim
 import dev.jdtech.jellyfin.presentation.seerr.components.dummySeerrGenres
 import dev.jdtech.jellyfin.presentation.seerr.components.dummySeerrMedia
+import dev.jdtech.jellyfin.presentation.seerr.components.text
 import dev.jdtech.jellyfin.presentation.theme.FindroidTheme
 import dev.jdtech.jellyfin.presentation.theme.spacings
 import dev.jdtech.jellyfin.presentation.utils.SafePadding
-import dev.jdtech.jellyfin.presentation.utils.parallaxLayoutModifier
 import dev.jdtech.jellyfin.presentation.utils.rememberSafePadding
 import dev.jdtech.jellyfin.seerr.R as SeerrR
 import dev.jdtech.jellyfin.seerr.domain.SeerrFilter
@@ -100,9 +99,18 @@ fun DiscoverScreen(
     val searchState by searchViewModel.state.collectAsStateWithLifecycle()
     // Null when the user isn't searching
     var query by rememberSaveable { mutableStateOf<String?>(null) }
+    val activity = LocalActivity.current
+    var opensTitle by remember { mutableStateOf(false) }
 
-    // Also when the user returns, because something may have been requested
+    // Also when the user returns, but then it only loads what is new
     LaunchedEffect(true) { viewModel.load() }
+    // Something else to choose from every time, but not when the user returns from a title
+    DisposableEffect(viewModel) {
+        onDispose {
+            if (!opensTitle && activity?.isChangingConfigurations != true)
+                viewModel.changeFeatured()
+        }
+    }
     LaunchedEffect(query) { searchViewModel.search(query.orEmpty()) }
 
     BackHandler(enabled = query != null || browseState.filter != null) {
@@ -116,14 +124,17 @@ fun DiscoverScreen(
         query = query,
         onQueryChange = { query = it },
         onFilterChange = browseViewModel::browse,
-        onMediaClick = onMediaClick,
+        onMediaClick = {
+            opensTitle = true
+            onMediaClick(it)
+        },
         onConnectClick = onConnectClick,
         onRetryClick = {
             val currentQuery = query
             when {
                 !currentQuery.isNullOrBlank() -> searchViewModel.search(currentQuery)
                 browseState.filter != null -> browseViewModel.browse(browseState.filter)
-                else -> viewModel.load()
+                else -> viewModel.refresh()
             }
         },
         onEndReached = {
@@ -211,7 +222,7 @@ private fun DiscoverScreenLayout(
                 Modifier.fillMaxWidth()
                     .barBackground(MaterialTheme.colorScheme.background) {
                         when {
-                            !showsHome || query != null || state.featured == null -> 1f
+                            !showsHome || query != null || !state.hasFeatured -> 1f
                             listState.firstVisibleItemIndex > 0 -> 1f
                             else -> listState.firstVisibleItemScrollOffset / SOLID_AFTER.toPx()
                         }
@@ -324,14 +335,18 @@ private fun Sections(
         contentPadding =
             PaddingValues(
                 // The artwork of the featured title begins at the edge of the screen
-                top = if (featured == null) contentPadding.calculateTopPadding() else 0.dp,
+                top = if (state.hasFeatured) 0.dp else contentPadding.calculateTopPadding(),
                 bottom = contentPadding.calculateBottomPadding(),
             ),
         verticalArrangement = Arrangement.spacedBy(MaterialTheme.spacings.default),
     ) {
-        if (featured != null) {
+        if (state.hasFeatured) {
             item(key = "featured") {
-                Featured(featured, safePadding, listState) { onMediaClick(featured.media) }
+                // A new choice starts with its first title
+                key(state.featuredChoice) {
+                    if (featured.isEmpty()) SeerrHeroPlaceholder()
+                    else SeerrFeatured(featured, safePadding, listState, onMediaClick)
+                }
             }
         }
         itemsIndexed(recommendations, key = { index, _ -> "recommendation-$index" }) { _, section ->
@@ -371,42 +386,6 @@ private fun GenreRow(
         }
     SeerrRow(stringResource(title), genres, { it.id }, padding) { genre ->
         SeerrGenreCard(genre, onClick = { onClick(genre) }, Modifier.width(168.dp))
-    }
-}
-
-@Composable
-private fun DiscoverSection.text(): String =
-    titleArgument?.let { stringResource(title, it) } ?: stringResource(title)
-
-@Composable
-private fun Featured(
-    featured: FeaturedMedia,
-    safePadding: SafePadding,
-    listState: LazyListState,
-    onClick: () -> Unit,
-) {
-    val media = featured.media
-    SeerrHero(
-        media = media,
-        safePadding = safePadding,
-        modifier = Modifier.clickable(onClick = onClick),
-        artworkModifier = Modifier.parallaxLayoutModifier(listState, rate = 2),
-        reason = featured.section.text(),
-    ) {
-        SeerrFacts(media = media)
-        if (media.overview.isNotBlank()) {
-            Text(
-                text = media.overview,
-                overflow = TextOverflow.Ellipsis,
-                maxLines = 2,
-                style = MaterialTheme.typography.bodyMedium,
-            )
-        }
-        SeerrButton(
-            text = stringResource(SeerrR.string.seerr_view_details),
-            onClick = onClick,
-            icon = CoreR.drawable.ic_info,
-        )
     }
 }
 
@@ -457,6 +436,11 @@ private fun DiscoverScreenLayoutPreview() {
                     DiscoverSection(SeerrR.string.seerr_section_requests, items),
                 ),
             genres = dummySeerrGenres,
+            featured =
+                items.map {
+                    val title = SeerrR.string.seerr_section_watched
+                    FeaturedMedia(it, DiscoverSection(title, items, "Sintel"))
+                },
         ),
     )
 }
