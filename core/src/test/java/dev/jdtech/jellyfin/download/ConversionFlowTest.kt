@@ -152,6 +152,17 @@ class ConversionFlowTest {
         }
     }
 
+    @Test
+    fun `doesn't let the server draw subtitles into the picture`() = runBlocking {
+        server.items[TestItems.MOVIE_ID] = withEmbeddedSubtitle()
+        queue()
+
+        stack.runner.run(false)
+
+        assertFinished()
+        assertEquals(setOf(null), pieceRequests.map { it.queryParameter("SubtitleMethod") }.toSet())
+    }
+
     private fun withEmbeddedSubtitle() =
         ServerItems.movie(size = ORIGINAL_BYTES, runtimeSeconds = 20, hasSubtitle = true).let {
             movie ->
@@ -184,6 +195,10 @@ class ConversionFlowTest {
         assertTrue(subtitle.isExternal)
         assertEquals("subrip", subtitle.codec)
         assertArrayEquals(TestServer.SUBTITLE, File(subtitle.path).readBytes())
+        // The server would hardly get to the video otherwise
+        val paths = server.requests.map { it.url.encodedPath }
+        val lastPiece = paths.indexOfLast { it.endsWith(".ts") }
+        assertTrue(paths.indexOfFirst { it.endsWith(".srt") } > lastPiece)
     }
 
     @Test

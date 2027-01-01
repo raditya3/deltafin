@@ -79,7 +79,7 @@ constructor(
         return when (download.type) {
             DownloadType.METADATA -> downloadMetadata(download, session)
             DownloadType.IMAGES -> downloadImages(download, session)
-            DownloadType.SUBTITLE -> downloadSubtitle(download, session, onProgress)
+            DownloadType.SUBTITLE -> downloadFile(download, session, onProgress)
             DownloadType.VIDEO -> {
                 val quality = database.getSource(download.sourceId)?.quality
                 if (quality == null || quality == DownloadQuality.ORIGINAL) {
@@ -88,6 +88,11 @@ constructor(
                     downloadConverted(download, quality, session, onProgress)
                 }
             }
+            DownloadType.EMBEDDED_SUBTITLE ->
+                downloadFile(download, session, onProgress, subtitleDownloader) { result ->
+                    val cause = (result as? TransferResult.ConnectionLost)?.cause
+                    if (cause is NoAnswerException) DownloadStep.TryLater else result.toStep()
+                }
             DownloadType.TRICKPLAY -> downloadTrickplay(download, session, onProgress)
         }
     }
@@ -128,9 +133,14 @@ constructor(
         val isConverted = quality != null && quality != DownloadQuality.ORIGINAL
         val subtitles =
             source.mediaStreams
-                .mapNotNull { if (isConverted) it.asSubtitleFile() else it }
-                .filter { it.isExternal && !it.path.isNullOrBlank() }
-                .map { mediaStream ->
+                .mapNotNull { stream ->
+                    val type =
+                        if (stream.isExternal) DownloadType.SUBTITLE
+                        else DownloadType.EMBEDDED_SUBTITLE
+                    (if (isConverted) stream.asSubtitleFile() else stream)?.let { it to type }
+                }
+                .filter { (stream, _) -> stream.isExternal && !stream.path.isNullOrBlank() }
+                .map { (mediaStream, type) ->
                     val id = UUID.randomUUID()
                     val path =
                         videoPath.removeSuffix(PARTIAL_DOWNLOAD_SUFFIX) +
@@ -142,7 +152,7 @@ constructor(
                             serverId = download.serverId,
                             userId = download.userId,
                             mediaStreamId = id,
-                            type = DownloadType.SUBTITLE,
+                            type = type,
                             url = relativeUrl(mediaStream.path!!, session.baseUrl),
                             path = path,
                             queuedAt = download.queuedAt,
@@ -222,33 +232,6 @@ constructor(
             // The other images could still be available
             is TransferResult.Rejected -> DownloadStep.Done
             else -> result.toStep()
-        }
-    }
-
-    /**
-     * For subtitles that are inside of the original, the server first has to read all of it. That
-     * can take longer than the connection stays open, but the server continues without it.
-     */
-    private suspend fun downloadSubtitle(
-        download: DownloadDto,
-        session: DownloadSession,
-        onProgress: () -> Unit,
-    ): DownloadStep {
-        val quality = database.getSource(download.sourceId)?.quality
-        if (quality == null || quality == DownloadQuality.ORIGINAL) {
-            return downloadFile(download, session, onProgress)
-        }
-        val isVideoFinished =
-            database.getDownloadsBySourceId(download.sourceId).none {
-                it.type == DownloadType.VIDEO
-            }
-        return downloadFile(download, session, onProgress, subtitleDownloader) { result ->
-            when {
-                (result as? TransferResult.ConnectionLost)?.cause !is NoAnswerException ->
-                    result.toStep()
-                isVideoFinished -> DownloadStep.TryLater
-                else -> DownloadStep.NotReady
-            }
         }
     }
 
@@ -510,11 +493,15 @@ constructor(
                 .build()
         }
 
+        /**
+         * The server continues when nobody waits any longer, so the next try finds more of its
+         * work.
+         */
         val subtitleDownloader by lazy {
             ResumableFileDownloader(
                 client
                     .newBuilder()
-                    .readTimeout(15, TimeUnit.SECONDS)
+                    .readTimeout(3, TimeUnit.MINUTES)
                     // Is only called when there is a connection
                     .addNetworkInterceptor { chain ->
                         try {

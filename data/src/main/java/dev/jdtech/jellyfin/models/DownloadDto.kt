@@ -12,6 +12,12 @@ enum class DownloadType {
     IMAGES,
     SUBTITLE,
     VIDEO,
+    /**
+     * Is inside of the original, while the video is a smaller one. The server has to read all of
+     * the original for it, which slows down making the video smaller. That's why it comes
+     * afterwards.
+     */
+    EMBEDDED_SUBTITLE,
     TRICKPLAY,
 }
 

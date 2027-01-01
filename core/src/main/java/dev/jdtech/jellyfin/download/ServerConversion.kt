@@ -113,6 +113,8 @@ internal class ConversionClient(private val session: DownloadSession, client: Ok
                     mediaSourceId = sourceId,
                     maxStreamingBitrate = quality.bitrate,
                     maxAudioChannels = 2,
+                    // None, otherwise the server draws the default ones into the picture
+                    subtitleStreamIndex = -1,
                     deviceProfile = createProfile(quality),
                     enableDirectPlay = false,
                     enableDirectStream = false,

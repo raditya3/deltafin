@@ -21,6 +21,7 @@ import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.runBlocking
 import org.junit.Assert.assertEquals
+import org.junit.Assert.assertNotNull
 import org.junit.Assert.assertNull
 import org.junit.Assert.assertTrue
 import org.junit.Before
@@ -168,6 +169,20 @@ class DownloaderViewModelTest {
         assertEquals(DownloadQuality.ORIGINAL, state.alternative!!.quality)
         progress.value = running(DownloadQuality.MEDIUM, 100_000_000, 900_000_000)
         assertNull("Too much would be lost", state.alternative)
+    }
+
+    @Test
+    fun `says that the server is preparing a smaller video`() {
+        viewModel.update(largeMovie)
+        viewModel.onAction(DownloaderAction.Download(largeMovie))
+
+        progress.value = running(DownloadQuality.ORIGINAL, 0, 7_200_000_000)
+        assertNull(state.waitText)
+        progress.value = running(DownloadQuality.MEDIUM, 0, 900_000_000)
+        assertNotNull(state.waitText)
+        progress.value = running(DownloadQuality.MEDIUM, 1000, 300_000_000)
+        assertNull(state.waitText)
+        assertEquals("The limit, not an estimate", 900_000_000, state.plan!!.bytes)
     }
 
     @Test

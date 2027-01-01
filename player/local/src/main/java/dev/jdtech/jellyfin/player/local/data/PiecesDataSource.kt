@@ -46,18 +46,25 @@ class PiecesDataSource private constructor(private val upstream: DataSource) : D
         val list = PieceList.read(piecesFile) ?: throw NotDownloadedException()
 
         val available =
-            if (name == PLAYLIST_NAME) {
-                val playlist = createPlaylist(list).toByteArray()
-                input = ByteArrayInputStream(playlist).apply { skip(dataSpec.position) }
-                playlist.size - dataSpec.position
-            } else {
-                openPiece(piecesFile, list, name.substringBefore('.').toInt(), dataSpec.position)
+            when (name) {
+                OVERVIEW_NAME -> openText(OVERVIEW, dataSpec.position)
+                PLAYLIST_NAME -> openText(createPlaylist(list), dataSpec.position)
+                else -> {
+                    val index = name.substringBefore('.').toInt()
+                    openPiece(piecesFile, list, index, dataSpec.position)
+                }
             }
         if (available < 0) throw IOException("Nothing at ${dataSpec.position}")
         remaining =
             if (dataSpec.length == C.LENGTH_UNSET.toLong()) available
             else minOf(dataSpec.length, available)
         return remaining
+    }
+
+    private fun openText(text: String, position: Long): Long {
+        val content = text.toByteArray()
+        input = ByteArrayInputStream(content).apply { skip(position) }
+        return content.size - position
     }
 
     private fun openPiece(piecesFile: File, list: PieceList, index: Int, position: Long): Long {
@@ -110,7 +117,12 @@ class PiecesDataSource private constructor(private val upstream: DataSource) : D
     companion object {
         private const val SCHEME = "pieces"
         private const val PIECES_SUFFIX = ".pieces"
+        private const val OVERVIEW_NAME = "overview.m3u8"
         private const val PLAYLIST_NAME = "video.m3u8"
+
+        /** Without it the player offers captions that aren't there, as a choice without a name. */
+        private const val OVERVIEW =
+            "#EXTM3U\n#EXT-X-STREAM-INF:BANDWIDTH=1,CLOSED-CAPTIONS=NONE\n$PLAYLIST_NAME\n"
 
         fun isPieces(uri: Uri?): Boolean = uri?.scheme == SCHEME
 
@@ -120,7 +132,7 @@ class PiecesDataSource private constructor(private val upstream: DataSource) : D
                 .scheme(SCHEME)
                 .authority("download")
                 .appendPath(piecesFileOf(videoPath).path)
-                .appendPath(PLAYLIST_NAME)
+                .appendPath(OVERVIEW_NAME)
                 .build()
 
         /** Contains the whole video, the pieces that are missing are as long as they should be. */

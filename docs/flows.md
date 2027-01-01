@@ -50,8 +50,11 @@ If you change a flow, change its row and its tests as well.
 | Download a smaller version | Next to the size of the original, a smaller size is offered with one tap, if it saves enough and the server allows it. The choice is remembered, and can be changed in the settings. Until a tenth is loaded, a tap on the card changes to the other size | `DownloadPlannerTest`, `DownloaderViewModelTest`, `EpisodeDownloadViewModelTest`, `SettingsTest` |
 | The server makes a video smaller | It is loaded in pieces of 6 seconds, which are added to one file. Continues after an interruption with the missing piece, also when the server has forgotten its work. The server is told when it can stop | `ConversionFlowTest`, `TransportStreamTest`, `PieceListTest` |
 | The server can't make a video smaller | Tries a few times, then shows an error that offers the original | `ConversionFlowTest`, `DownloadPlannerTest` |
-| Subtitles of a smaller video | Embedded ones become files. The server can need minutes for them, so the video doesn't wait longer than 15 seconds | `ConversionFlowTest`, `DownloadQueueTest` |
-| Time left | Shown on the card once the speed is known | `RemainingTimeTest` |
+| The server needs a while before it starts | The card says that the server is preparing the video, about 15 seconds on a real server | `DownloaderViewModelTest` |
+| Subtitles of a smaller video | Embedded ones become files. They come after the video, because the server reads the whole original for them, which can take minutes | `ConversionFlowTest`, `DownloadQueueTest` |
+| The server would draw subtitles into the picture | It's told not to. They couldn't be turned off, would be shown twice, and the server would need minutes before it starts | `ConversionFlowTest` |
+| Choose subtitles of a smaller video | Only those that are there, without an empty entry | `PiecesDataSourceTest` |
+| Time left | Shown on the card once the speed is known. For a smaller video it follows from the length that is loaded, because the size of the rest is unknown | `RemainingTimeTest` |
 | Connection is lost | Continues at the same byte, never from the beginning | `ResumableFileDownloaderTest`, `DownloadFlowTest` |
 | App is closed or killed | The remaining downloads are scheduled again. The file is checked against the last safe position | `DownloadSchedulerTest`, `ResumableFileDownloaderTest` |
 | File changes on the server | Starts over instead of mixing two versions | `ResumableFileDownloaderTest`, `MediaIndexDownloaderTest` |

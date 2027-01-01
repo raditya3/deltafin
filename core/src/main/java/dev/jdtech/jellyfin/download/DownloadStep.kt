@@ -19,9 +19,6 @@ sealed interface DownloadStep {
     /** The server had a problem with this part. */
     data object TryLater : DownloadStep
 
-    /** The server is still preparing it, which must not hold up the video. */
-    data object NotReady : DownloadStep
-
     data class Failed(val error: DownloadError) : DownloadStep
 }
 

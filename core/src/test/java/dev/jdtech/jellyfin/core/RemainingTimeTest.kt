@@ -11,7 +11,7 @@ class RemainingTimeTest {
 
     private fun update(seconds: Int, bytes: Long, isRunning: Boolean = true): Long? {
         now = seconds * 1000L
-        return remainingTime.update(bytes, totalBytes = 1000, isRunning = isRunning)
+        return remainingTime.update((bytes / 1000.0).takeIf { isRunning })
     }
 
     @Test
@@ -23,6 +23,32 @@ class RemainingTimeTest {
         // Much slower after that
         assertNull(update(100, 110))
         assertEquals(880_000L, update(110, 120))
+    }
+
+    @Test
+    fun `doesn't count the time before the first bytes`() {
+        for (seconds in 0..300) assertNull(update(seconds, 0))
+
+        assertNull(update(301, 10))
+        assertEquals(90_000L, update(310, 100))
+    }
+
+    @Test
+    fun `doesn't mind an estimate that falls a bit`() {
+        update(0, 100)
+        update(5, 160)
+        update(6, 150)
+
+        assertEquals(80_000L, update(10, 200))
+    }
+
+    @Test
+    fun `counts a short break`() {
+        update(0, 0)
+        update(5, 100)
+        update(15, 100)
+
+        assertEquals(80_000L, update(20, 200))
     }
 
     @Test

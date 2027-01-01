@@ -116,6 +116,7 @@
     <string name="download_wait_wifi">Waiting for Wi-Fi</string>
     <string name="download_wait_battery">Waiting for a charger or %1$d%% battery</string>
     <string name="download_wait_charger">Waiting for a charger</string>
+    <string name="download_wait_server">The server is preparing the video</string>
     <string name="download_wait_retry">Continues automatically</string>
     <string name="download_stopped">Download stopped</string>
     <string name="download_stopped_wifi">Open Deltafin when you have Wi-Fi</string>

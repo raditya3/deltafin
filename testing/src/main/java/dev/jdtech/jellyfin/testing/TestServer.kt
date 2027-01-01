@@ -88,7 +88,9 @@ class TestServer : Closeable {
                 val body = request.body?.utf8().orEmpty()
                 var sources = items[id]?.mediaSources ?: return notFound()
                 if ("\"EnableTranscoding\":true" in body) {
-                    val url = "/videos/$id/master.m3u8?PlaySessionId=new&ApiKey=$TOKEN"
+                    var url = "/videos/$id/master.m3u8?PlaySessionId=new&ApiKey=$TOKEN"
+                    // Like the real server, which draws them into the picture unless told not to
+                    if ("\"SubtitleStreamIndex\":-1" !in body) url += BURNED_IN_SUBTITLE
                     sources = sources.map {
                         it.copy(transcodingUrl = url.takeIf { conversion.isAllowed })
                     }
@@ -177,6 +179,7 @@ class TestServer : Closeable {
         const val ID = "abcdefabcdefabcdefabcdefabcdefab"
         const val TOKEN = "test-token"
         const val PASSWORD = "correct"
+        private const val BURNED_IN_SUBTITLE = "&SubtitleStreamIndex=2&SubtitleMethod=Encode"
         private const val LAST_MODIFIED = "Thu, 24 Dec 2026 10:00:00 GMT"
         val SUBTITLE = "1\n00:00:01,000 --> 00:00:02,000\nHello\n".toByteArray()
         val IMAGE = byteArrayOf(1, 2, 3)

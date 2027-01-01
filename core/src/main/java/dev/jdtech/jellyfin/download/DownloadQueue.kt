@@ -44,7 +44,6 @@ constructor(
             val skippedServers = mutableSetOf<String>()
             val skippedSources = mutableSetOf<String>()
             val skippedDownloads = mutableSetOf<Long>()
-            val postponedSubtitles = mutableSetOf<String>()
 
             while (true) {
                 val unfinished = database.getUnfinishedDownloads()
@@ -53,9 +52,7 @@ constructor(
                         .filterNot {
                             it.serverId in skippedServers ||
                                 it.sourceId in skippedSources ||
-                                it.id in skippedDownloads ||
-                                (it.type == DownloadType.SUBTITLE &&
-                                    it.sourceId in postponedSubtitles)
+                                it.id in skippedDownloads
                         }
                         .minWithOrNull(
                             compareBy({ it.queuedAt }, { it.sourceId }, { it.type }, { it.id }),
@@ -74,13 +71,7 @@ constructor(
                 Timber.d("Download ${download.id} (${download.type}): $step")
 
                 when (step) {
-                    is DownloadStep.Done -> {
-                        hasProgress = true
-                        if (download.type == DownloadType.VIDEO) {
-                            postponedSubtitles.remove(download.sourceId)
-                        }
-                    }
-                    is DownloadStep.NotReady -> postponedSubtitles.add(download.sourceId)
+                    is DownloadStep.Done -> hasProgress = true
                     is DownloadStep.ConnectionLost -> skippedServers.add(download.serverId)
                     is DownloadStep.TryLater -> {
                         database.increaseDownloadAttempts(download.id)
@@ -117,6 +108,7 @@ constructor(
         get() =
             type == DownloadType.IMAGES ||
                 type == DownloadType.SUBTITLE ||
+                type == DownloadType.EMBEDDED_SUBTITLE ||
                 type == DownloadType.TRICKPLAY
 
     private suspend fun drop(download: DownloadDto) {

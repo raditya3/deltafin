@@ -3,10 +3,12 @@ package dev.jdtech.jellyfin.player.local.data
 import android.net.Uri
 import androidx.annotation.OptIn
 import androidx.media3.common.C
+import androidx.media3.common.Format
 import androidx.media3.common.util.UnstableApi
 import androidx.media3.datasource.DataSpec
 import androidx.media3.datasource.FileDataSource
 import androidx.media3.exoplayer.hls.playlist.HlsMediaPlaylist
+import androidx.media3.exoplayer.hls.playlist.HlsMultivariantPlaylist
 import androidx.media3.exoplayer.hls.playlist.HlsPlaylistParser
 import dev.jdtech.jellyfin.models.Piece
 import dev.jdtech.jellyfin.models.PieceList
@@ -78,9 +80,22 @@ class PiecesDataSourceTest {
             .toByteArray()
 
     private fun readPlaylist() =
-        HlsPlaylistParser().parse(uri, read(uri).inputStream()) as HlsMediaPlaylist
+        readOverview().mediaPlaylistUrls.single().let {
+            HlsPlaylistParser().parse(it, read(it).inputStream()) as HlsMediaPlaylist
+        }
 
-    private fun piece(index: Int) = Uri.parse(uri.toString().replace("video.m3u8", "$index.ts"))
+    private fun readOverview() =
+        HlsPlaylistParser().parse(uri, read(uri).inputStream()) as HlsMultivariantPlaylist
+
+    private fun piece(index: Int) = Uri.parse(uri.toString().replace("overview.m3u8", "$index.ts"))
+
+    @Test
+    fun `doesn't offer captions that aren't there`() {
+        store()
+
+        // Null would mean that it isn't known
+        assertEquals(emptyList<Format>(), readOverview().muxedCaptionFormats)
+    }
 
     @Test
     fun `contains the whole video before all of it is downloaded`() {

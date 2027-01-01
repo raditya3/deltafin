@@ -5,11 +5,13 @@ import android.os.SystemClock
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
 import dagger.hilt.android.lifecycle.HiltViewModel
+import dev.jdtech.jellyfin.core.R as CoreR
 import dev.jdtech.jellyfin.download.DownloadPlan
 import dev.jdtech.jellyfin.download.DownloadPlanner
 import dev.jdtech.jellyfin.models.DownloadQuality
 import dev.jdtech.jellyfin.models.FindroidItem
 import dev.jdtech.jellyfin.models.FindroidSourceType
+import dev.jdtech.jellyfin.models.UiText
 import dev.jdtech.jellyfin.utils.DownloadProgress
 import dev.jdtech.jellyfin.utils.DownloadRequest
 import dev.jdtech.jellyfin.utils.Downloader
@@ -172,7 +174,10 @@ constructor(private val downloader: Downloader, private val planner: DownloadPla
                             status = download.status,
                             progress = download.progress,
                             errorText = download.errorText,
-                            waitText = download.waitText,
+                            waitText =
+                                download.waitText
+                                    ?: UiText.StringResource(CoreR.string.download_wait_server)
+                                        .takeIf { download.isPreparedByServer },
                             canStartNow = download.canStartNow,
                             canPause = download.canPause,
                             canResume = download.canResume,
@@ -183,7 +188,8 @@ constructor(private val downloader: Downloader, private val planner: DownloadPla
                                         planner.findAlternative(
                                             item = item,
                                             current = it,
-                                            downloadedBytes = download.downloadedBytes,
+                                            downloadedBytes =
+                                                (download.fraction * it.bytes).toLong(),
                                             isFailed =
                                                 download.status == DownloadManager.STATUS_FAILED,
                                         )
@@ -191,9 +197,7 @@ constructor(private val downloader: Downloader, private val planner: DownloadPla
                                 },
                             remainingMillis =
                                 remainingTime.update(
-                                    downloadedBytes = download.downloadedBytes,
-                                    totalBytes = download.totalBytes,
-                                    isRunning = download.status == DownloadManager.STATUS_RUNNING,
+                                    download.fraction.takeIf { download.hasKnownSpeed(sourceId) },
                                 ),
                         ),
                     )
@@ -203,15 +207,37 @@ constructor(private val downloader: Downloader, private val planner: DownloadPla
         }
     }
 
+    private fun getRuntimeTicks(sourceId: String): Long {
+        val item = item ?: return 0
+        val sources = item.sources.filter { it.id == sourceId }
+        return sources.maxOfOrNull { it.runtimeTicks }?.takeIf { it > 0 } ?: item.runtimeTicks
+    }
+
+    private val DownloadProgress.fraction: Double
+        get() = if (totalBytes > 0) downloadedBytes.toDouble() / totalBytes else 0.0
+
+    private val DownloadProgress.isConverted: Boolean
+        get() = quality != null && quality != DownloadQuality.ORIGINAL
+
+    private val DownloadProgress.isPreparedByServer: Boolean
+        get() = isConverted && status == DownloadManager.STATUS_RUNNING && downloadedBytes == 0L
+
+    /** The size of a smaller video is only estimated after its first minute. */
+    private fun DownloadProgress.hasKnownSpeed(sourceId: String): Boolean {
+        if (status != DownloadManager.STATUS_RUNNING || totalBytes <= 0) return false
+        return !isConverted ||
+            fraction * getRuntimeTicks(sourceId) > 60 * DownloadQuality.TICKS_PER_SECOND
+    }
+
     private fun DownloadProgress.toPlan(sourceId: String): DownloadPlan? {
         val quality = quality ?: return null
         val item = item
         val bytes =
             when {
+                // The estimate changes all the time, the limit doesn't
+                isConverted -> quality.maxBytes(getRuntimeTicks(sourceId))
                 totalBytes > 0 -> totalBytes
-                quality == DownloadQuality.ORIGINAL ->
-                    item?.sources?.find { it.id == sourceId }?.size ?: 0
-                else -> quality.maxBytes(item?.runtimeTicks ?: 0)
+                else -> item?.sources?.find { it.id == sourceId }?.size ?: 0
             }
         return DownloadPlan(sourceId, quality, bytes)
     }
