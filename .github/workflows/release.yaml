@@ -95,4 +95,5 @@ jobs:
           VERSION: ${{ needs.version.outputs.version }}
         run: |
           bash .github/release-notes.sh > "$RUNNER_TEMP/notes.md"
-          gh release create "v$VERSION" --target "$GITHUB_SHA" --title "Deltafin $VERSION" --notes-file "$RUNNER_TEMP/notes.md" --latest app/phone/build/outputs/apk/libre/release/deltafin-*.apk
+          # A pre-release, because the app is still an alpha
+          gh release create "v$VERSION" --target "$GITHUB_SHA" --title "Deltafin $VERSION" --notes-file "$RUNNER_TEMP/notes.md" --prerelease app/phone/build/outputs/apk/libre/release/deltafin-*.apk

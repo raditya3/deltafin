@@ -6,7 +6,7 @@
 #   anything else                                     Other changes, folded
 set -euo pipefail
 
-previous=$(git describe --tags --abbrev=0 --match 'v[0-9]*')
+previous=$(bash "$(dirname "$0")/previous-release.sh")
 important='' new='' fixed='' other=''
 
 for commit in $(git rev-list --no-merges "$previous..HEAD"); do
@@ -52,6 +52,8 @@ if [ -n "$other" ]; then
   printf '\n<details>\n<summary>Other changes</summary>\n\n%s\n</details>\n' "$other"
 fi
 if [ -n "${GITHUB_REPOSITORY:-}" ]; then
+  since=$previous
+  if [[ $previous != v* ]]; then since=Findroid; fi
   printf '\n[All changes since %s](https://github.com/%s/compare/%s...v%s)\n' \
-    "$previous" "$GITHUB_REPOSITORY" "$previous" "$(bash "$(dirname "$0")/next-version.sh")"
+    "$since" "$GITHUB_REPOSITORY" "$previous" "$(bash "$(dirname "$0")/next-version.sh")"
 fi
