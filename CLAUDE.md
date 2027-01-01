@@ -65,6 +65,9 @@ Then go through the changed flow. Some examples:
 - **Download with an outage**: `server rate=100`, `tap_text "Second Movie"`, `tap_button 3`, `tap_text Internal`.
   Then `server offline=1`, and after a few seconds `server "offline=0&rate=3000"`. The log has to show that it
   continued (`bytes=…-`), and the sha256 of the file has to be the one in the first line of the log.
+- **Smaller download**: "Long Movie" has 30 minutes. `tap_button 3`, `tap_text Smaller`, `tap_text Internal`. Every
+  piece of 6 seconds shows its number, so a picture of the player tells if the position is right. The errors are
+  `server convert=0`, `server broken=1` and `server subtitles=60`.
 - **Offline**: `wifi off`, later `wifi on`.
 - **Seerr**: `open_settings`, `tap_text Seerr`, `tap_field 1`, `type_text 127.0.0.1:5055`, `enter`. The errors
   are `server quickconnect=0` (password `test1234`), `server expired=1` and `server quota=1`.
