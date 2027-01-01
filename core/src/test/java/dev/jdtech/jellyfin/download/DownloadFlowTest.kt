@@ -103,6 +103,10 @@ class DownloadFlowTest {
         assertArrayEquals(TestServer.SUBTITLE, File(subtitle.path).readBytes())
         val images = stack.storage.imagesDirectory(TestItems.MOVIE_ID).list()!!.toSet()
         assertEquals(setOf("primary", "backdrop"), images)
+        for (request in server.requestsTo("/images/")) {
+            assertEquals("1920", request.url.queryParameter("maxWidth"))
+            assertEquals("1080", request.url.queryParameter("maxHeight"))
+        }
         val tiles = stack.storage.trickplayDirectory(TestItems.MOVIE_ID, TestItems.SOURCE_ID)
         assertEquals(setOf("0", "1", "2"), tiles.list()!!.toSet())
         assertTrue(database.getDownloadsBySourceId(TestItems.SOURCE_ID).isEmpty())
