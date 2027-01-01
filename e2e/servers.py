@@ -5,6 +5,7 @@ Any username and password works for Jellyfin. Seerr uses Quick Connect, or the p
 
 Change the behaviour while it runs, and combine as needed:
     curl "localhost:18096/e2e?rate=60"            videos are sent with 60 KB per second
+    curl "localhost:18096/e2e?delay=2"            every answer takes 2 seconds longer
     curl "localhost:18096/e2e?offline=1"          every connection is dropped, 0 ends it
     curl "localhost:18096/e2e?quickconnect=0"     Seerr asks for a password
     curl "localhost:18096/e2e?expired=1"          the session of Seerr has expired
@@ -26,7 +27,7 @@ from urllib.parse import parse_qs, urlsplit
 CACHE = Path(__file__).parent / ".cache"
 SERVER_ID = "abcdef" * 5 + "ab"
 TEXT = "application/json"
-settings = dict(rate=768, offline=0, quickconnect=1, expired=0, quota=0)
+settings = dict(rate=768, delay=0, offline=0, quickconnect=1, expired=0, quota=0)
 
 
 def uuid(digit):
@@ -106,6 +107,7 @@ class Handler(BaseHTTPRequestHandler):
         if settings["offline"]:
             self.close_connection = True
             return None
+        time.sleep(settings["delay"])
         return self.respond(url.path, query, body)
 
     do_GET = do_POST = do_DELETE = handle_any
@@ -206,12 +208,14 @@ class Seerr(Handler):
 
     def movie(self, number):
         return dict(id=number, mediaType="movie", title=f"{self.titles[(number - 1) % 10]} {number}",
-                    releaseDate="2010-05-01", overview="A short film. " * 20, voteAverage=7.1,
+                    releaseDate="2010-05-01", backdropPath=f"/e2e{number}.jpg",
+                    overview="A short film. " * 20, voteAverage=7.1,
                     mediaInfo=self.info("movie", number))
 
     def show(self, number):
         return dict(id=number, mediaType="tv", name="Pioneer One" if number == 20 else f"Show {number}",
-                    firstAirDate="2010-06-16", overview="A capsule falls from the sky. " * 9, voteAverage=7.2,
+                    firstAirDate="2010-06-16", backdropPath=f"/e2e{number}.jpg",
+                    overview="A capsule falls from the sky. " * 9, voteAverage=7.2,
                     mediaInfo=self.info("tv", number))
 
     def page(self, results, query, pages=1):
@@ -255,6 +259,9 @@ class Seerr(Handler):
             return self.page([self.show(n) for n in range(20, 26)], query)
         if path.startswith("discover/"):
             return self.page([self.movie(n) for n in range(1, 9)], query)
+        if path.endswith("/recommendations"):
+            first = int(path.split("/")[1]) * 10 + 1
+            return self.page([self.movie(n) for n in range(first, first + 8)], query)
         if path == "request" and self.command == "GET":
             return self.page(self.requests[::-1], query)
         if path == "request":
