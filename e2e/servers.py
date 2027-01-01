@@ -1,0 +1,287 @@
+"""Pretend Jellyfin (port 18096) and Seerr (port 5055) for tests on a device.
+
+Only reachable from this computer. The device gets to them with `adb reverse`, see device.sh.
+Any username and password works for Jellyfin. Seerr uses Quick Connect, or the password "test1234".
+
+Change the behaviour while it runs, and combine as needed:
+    curl "localhost:18096/e2e?rate=60"            videos are sent with 60 KB per second
+    curl "localhost:18096/e2e?offline=1"          every connection is dropped, 0 ends it
+    curl "localhost:18096/e2e?quickconnect=0"     Seerr asks for a password
+    curl "localhost:18096/e2e?expired=1"          the session of Seerr has expired
+    curl "localhost:18096/e2e?quota=1"            Seerr refuses new requests
+    curl "localhost:18096/e2e?stop=1"             ends both servers
+"""
+
+import hashlib
+import json
+import os
+import random
+import re
+import threading
+import time
+from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
+from pathlib import Path
+from urllib.parse import parse_qs, urlsplit
+
+CACHE = Path(__file__).parent / ".cache"
+SERVER_ID = "abcdef" * 5 + "ab"
+TEXT = "application/json"
+settings = dict(rate=768, offline=0, quickconnect=1, expired=0, quota=0)
+
+
+def uuid(digit):
+    return "-".join(digit * n for n in (8, 4, 4, 4, 12))
+
+
+USER, MOVIE, SECOND_MOVIE, SHOW, SEASON = (uuid(d) for d in "31256")
+
+# A real video is needed to play something, see make_video in device.sh. Otherwise the videos are
+# random bytes, which is enough for downloads.
+REAL = CACHE / "video.mp4"
+VIDEO = REAL.read_bytes() if REAL.exists() else random.Random(1).randbytes(40 * 1024 * 1024)
+
+
+def user_data(item_id):
+    return dict(PlaybackPositionTicks=0, PlayCount=0, IsFavorite=False, Played=False, Key="k", ItemId=item_id)
+
+
+def stream(index, kind, **extra):
+    flags = ("IsInterlaced", "IsDefault", "IsForced", "IsOriginal", "IsHearingImpaired", "IsExternal",
+             "IsTextSubtitleStream", "SupportsExternalStream")
+    return dict.fromkeys(flags, False) | dict(Index=index, Type=kind, Codec="h264") | extra
+
+
+def item(item_id, name, kind, **extra):
+    return dict(Id=item_id, Name=name, Type=kind, PlayAccess="Full", ImageTags={"Primary": "x"},
+                BackdropImageTags=["y"], UserData=user_data(item_id)) | extra
+
+
+def playable(item_id, name, kind, **extra):
+    source_id = item_id.replace("-", "")
+    subtitle = stream(1, "Subtitle", Codec="srt", IsExternal=True, IsTextSubtitleStream=True,
+                      SupportsExternalStream=True, Title="English", Language="eng",
+                      DeliveryUrl=f"/Videos/{item_id}/{source_id}/Subtitles/1/0/Stream.srt")
+    flags = dict.fromkeys(("IsRemote", "ReadAtNativeFramerate", "IgnoreDts", "IgnoreIndex", "GenPtsInput",
+                           "SupportsTranscoding", "IsInfiniteStream", "RequiresOpening", "RequiresClosing",
+                           "RequiresLooping"), False)
+    source = flags | dict(Id=source_id, Name=name, Protocol="File", Type="Default", Size=len(VIDEO),
+                          Container="mp4", SupportsDirectStream=True, SupportsDirectPlay=True,
+                          SupportsProbing=True, TranscodingSubProtocol="http", HasSegments=True,
+                          MediaStreams=[stream(0, "Video", Height=1080, Width=1920), subtitle])
+    return item(item_id, name, kind, MediaType="Video", CanDownload=True, RunTimeTicks=200_000_000,
+                MediaSources=[source], **extra)
+
+
+EPISODE = dict(SeriesId=SHOW, SeasonId=SEASON, SeriesName="Test Show", SeasonName="Season 1", ParentIndexNumber=1)
+MOVIES = [playable(MOVIE, "Test Movie", "Movie"), playable(SECOND_MOVIE, "Second Movie", "Movie")]
+EPISODES = [playable(uuid("7"), "Pilot", "Episode", IndexNumber=1, **EPISODE),
+            playable(uuid("8"), "Second Episode", "Episode", IndexNumber=2, **EPISODE)]
+SEASONS = [item(SEASON, "Season 1", "Season", IndexNumber=1, SeriesId=SHOW, SeriesName="Test Show")]
+ITEMS = {i["Id"]: i for i in MOVIES + EPISODES + SEASONS + [item(SHOW, "Test Show", "Series", Status="Ended")]}
+
+
+class Handler(BaseHTTPRequestHandler):
+    name = ""
+
+    def log_message(self, *args):
+        pass
+
+    def answer(self, content, code=200, kind=TEXT, headers=()):
+        body = content if isinstance(content, bytes) else json.dumps(content).encode()
+        self.send_response(code)
+        for key, value in (("Content-Type", kind), ("Content-Length", str(len(body))), *headers):
+            self.send_header(key, value)
+        self.end_headers()
+        self.wfile.write(body)
+
+    def handle_any(self):
+        body = self.rfile.read(int(self.headers.get("Content-Length") or 0)).decode(errors="replace")
+        url = urlsplit(self.path)
+        query = {key: values[0] for key, values in parse_qs(url.query).items()}
+        if url.path == "/e2e":
+            return self.control(query)
+        shown = re.sub(r'("(?:password|Pw)":)"[^"]*"', r'\1"***"', body)[:200]
+        print(time.strftime("%H:%M:%S"), self.name, self.command, self.path, self.headers.get("Range") or "", shown,
+              flush=True)
+        if settings["offline"]:
+            self.close_connection = True
+            return None
+        return self.respond(url.path, query, body)
+
+    do_GET = do_POST = do_DELETE = handle_any
+
+    def control(self, query):
+        if "stop" in query:
+            threading.Timer(0.3, os._exit, (0,)).start()
+        settings.update({key: int(value) for key, value in query.items() if key in settings})
+        self.answer(settings)
+
+
+class Jellyfin(Handler):
+    name = "jellyfin"
+
+    def respond(self, path, query, body):
+        path = path.lower()
+        match = re.search(r"[0-9a-f]{8}-?([0-9a-f]{4}-?){3}[0-9a-f]{12}", path)
+        digits = match and match.group(0).replace("-", "")
+        found = digits and ITEMS.get("-".join((digits[:8], digits[8:12], digits[12:16], digits[16:20], digits[20:])))
+        if path.endswith("/system/info/public"):
+            return self.answer(dict(LocalAddress="http://127.0.0.1:18096", ServerName="Test server", Version="12.0.0",
+                                    ProductName="Jellyfin Server", OperatingSystem="", Id=SERVER_ID,
+                                    StartupWizardCompleted=True))
+        if path.endswith("/quickconnect/enabled"):
+            return self.answer(False)
+        if path.endswith("/quickconnect/authorize"):
+            return self.answer(True)
+        if path.startswith("/branding"):
+            return self.answer(dict(SplashscreenEnabled=False))
+        if path.endswith("/users/public"):
+            return self.answer([])
+        if path.endswith("/authenticatebyname"):
+            user = dict(Name="test", Id=USER, ServerId=SERVER_ID, HasPassword=True, HasConfiguredPassword=True,
+                        HasConfiguredEasyPassword=False)
+            return self.answer(dict(User=user, AccessToken="test-token", ServerId=SERVER_ID))
+        if path.endswith("/playbackinfo") and found:
+            return self.answer(dict(MediaSources=found["MediaSources"], PlaySessionId="session"))
+        if "/images/" in path or "/trickplay/" in path:
+            return self.answer(b"", 404)
+        if path.endswith(".srt"):
+            return self.answer(b"1\n00:00:01,000 --> 00:00:04,000\nHello\n", kind="text/plain")
+        if path.endswith("/stream"):
+            return self.video()
+        if path.endswith("/resume"):
+            return self.items(MOVIES + EPISODES)
+        if path.endswith("/episodes"):
+            return self.items(EPISODES)
+        if path.endswith("/seasons"):
+            return self.items(SEASONS)
+        return self.answer(found) if found and "/mediasegments/" not in path else self.items([])
+
+    def items(self, items):
+        self.answer(dict(Items=items, TotalRecordCount=len(items), StartIndex=0))
+
+    def video(self):
+        requested = re.match(r"bytes=(\d+)-", self.headers.get("Range") or "")
+        start = position = int(requested.group(1)) if requested else 0
+        self.send_response(206 if requested else 200)
+        self.send_header("Content-Type", "video/mp4")
+        # The same date for every request, otherwise a download starts over
+        self.send_header("Last-Modified", "Thu, 24 Dec 2026 10:00:00 GMT")
+        self.send_header("Accept-Ranges", "bytes")
+        self.send_header("Content-Length", str(len(VIDEO) - start))
+        if requested:
+            self.send_header("Content-Range", f"bytes {start}-{len(VIDEO) - 1}/{len(VIDEO)}")
+        self.end_headers()
+        try:
+            while position < len(VIDEO) and not settings["offline"]:
+                part = VIDEO[position:position + max(1, settings["rate"] * 1024 // 10)]
+                self.wfile.write(part)
+                position += len(part)
+                time.sleep(0.1)
+        except OSError:
+            pass
+        print("-- video sent", start, "to", position, "of", len(VIDEO), flush=True)
+        self.close_connection = True
+
+
+class Seerr(Handler):
+    name = "seerr"
+    protocol_version = "HTTP/1.1"
+    session = "s%3Ae2e"
+    titles = ("Sintel", "Big Buck Bunny", "Tears of Steel", "Elephants Dream", "Cosmos Laundromat", "Spring",
+              "Caminandes", "Glass Half", "Coffee Run", "Agent 327")
+    requests = []
+
+    def info(self, kind, number):
+        """Movie 2 and the first season of show 20 are available, movie 3 is on its way."""
+        info = dict(tmdbId=number, seasons=[], requests=[
+            r for r in self.requests if (r["type"], r["media"]["tmdbId"]) == (kind, number)])
+        if (kind, number) == ("movie", 2):
+            return info | dict(status=5, jellyfinMediaId=MOVIE.replace("-", ""))
+        if (kind, number) == ("movie", 3):
+            return info | dict(status=3)
+        if (kind, number) == ("tv", 20):
+            return info | dict(status=4, jellyfinMediaId=SHOW.replace("-", ""), seasons=[dict(seasonNumber=1, status=5)])
+        return info | dict(status=2) if info["requests"] else None
+
+    def movie(self, number):
+        return dict(id=number, mediaType="movie", title=f"{self.titles[(number - 1) % 10]} {number}",
+                    releaseDate="2010-05-01", overview="A short film. " * 20, voteAverage=7.1,
+                    mediaInfo=self.info("movie", number))
+
+    def show(self, number):
+        return dict(id=number, mediaType="tv", name="Pioneer One" if number == 20 else f"Show {number}",
+                    firstAirDate="2010-06-16", overview="A capsule falls from the sky. " * 9, voteAverage=7.2,
+                    mediaInfo=self.info("tv", number))
+
+    def page(self, results, query, pages=1):
+        self.answer(dict(page=int(query.get("page", 1)), totalPages=pages, results=results))
+
+    def log_in(self):
+        cookie = f"connect.sid={self.session}; Path=/; HttpOnly"
+        self.answer(dict(id=7, permissions=32), headers=(("Set-Cookie", cookie),))
+
+    def respond(self, path, query, body):
+        path = path.removeprefix("/api/v1/")
+        if path == "status":
+            return self.answer(dict(version="3.5.2"))
+        if path == "settings/public":
+            return self.answer(dict(initialized=True, mediaServerType=2, localLogin=True, mediaServerLogin=True,
+                                    partialRequestsEnabled=True, enableSpecialEpisodes=False))
+        if path == "auth/jellyfin/quickconnect/initiate":
+            if settings["quickconnect"]:
+                return self.answer(dict(code="123456", secret="secret"))
+            return self.answer(dict(message="Quick Connect is disabled."), 500)
+        if path == "auth/jellyfin/quickconnect/authenticate":
+            return self.log_in()
+        if path in ("auth/jellyfin", "auth/local"):
+            return self.log_in() if '"test1234"' in body else self.answer(dict(message="Unauthorized"), 401)
+        if settings["expired"] or f"connect.sid={self.session}" not in (self.headers.get("Cookie") or ""):
+            return self.answer(dict(status=403, error="You do not have permission"), 403)
+        return self.respond_to_user(path, query, body)
+
+    def respond_to_user(self, path, query, body):
+        if path == "auth/me":
+            return self.answer(dict(id=7, permissions=32))
+        if path == "auth/logout":
+            return self.answer(dict(status="ok"))
+        if path == "search":
+            first = (int(query.get("page", 1)) - 1) * 12 + 1
+            movies = [self.movie(n) for n in range(first, first + 12)]
+            return self.page([] if query["query"] == "nothing" else movies, query, pages=3)
+        if path == "discover/trending":
+            return self.page([self.movie(1), self.show(20), self.movie(2), self.movie(3)], query)
+        if path.startswith("discover/tv"):
+            return self.page([self.show(n) for n in range(20, 26)], query)
+        if path.startswith("discover/"):
+            return self.page([self.movie(n) for n in range(1, 9)], query)
+        if path == "request" and self.command == "GET":
+            return self.page(self.requests[::-1], query)
+        if path == "request":
+            return self.add_request(json.loads(body))
+        if self.command == "DELETE":
+            self.requests[:] = [r for r in self.requests if str(r["id"]) != path.split("/")[1]]
+            return self.answer(b"", 204)
+        kind, number = path.split("/")
+        if kind == "movie":
+            return self.answer(self.movie(int(number)) | dict(runtime=15, genres=[dict(id=1, name="Animation")]))
+        seasons = [dict(seasonNumber=n, name=f"Season {n}", episodeCount=6) for n in range(1, 5)]
+        return self.answer(self.show(int(number)) | dict(genres=[dict(id=1, name="Drama")], seasons=seasons))
+
+    def add_request(self, request):
+        if settings["quota"]:
+            return self.answer(dict(message="Movie Quota exceeded."), 403)
+        seasons = [dict(seasonNumber=n, status=1) for n in request.get("seasons", [])]
+        self.requests.append(dict(id=time.time_ns() // 1_000_000 % 10**9, status=1, type=request["mediaType"],
+                                  media=dict(tmdbId=request["mediaId"], status=2), requestedBy=dict(id=7),
+                                  seasons=seasons))
+        return self.answer(dict(id=1), 201)
+
+
+if __name__ == "__main__":
+    print("video", "real" if REAL.exists() else "random", len(VIDEO), "sha256", hashlib.sha256(VIDEO).hexdigest())
+    seerr = ThreadingHTTPServer(("127.0.0.1", 5055), Seerr)
+    threading.Thread(target=seerr.serve_forever, daemon=True).start()
+    jellyfin = ThreadingHTTPServer(("127.0.0.1", 18096), Jellyfin)
+    print("ready", flush=True)
+    jellyfin.serve_forever()
