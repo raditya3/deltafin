@@ -1,0 +1,37 @@
+name: Libraries
+
+# Tells GitHub which libraries the apps use, because it can't read them from the files of Gradle.
+# Dependabot then warns about libraries with a known security problem.
+on:
+  push:
+    branches:
+      - main
+
+permissions:
+  contents: read
+
+concurrency:
+  group: libraries-${{ github.ref }}
+  cancel-in-progress: true
+
+# The actions are set to exact versions, because a tag can be moved to other code.
+jobs:
+  report:
+    name: Report libraries
+    runs-on: ubuntu-26.04
+    permissions:
+      # GitHub asks for this to accept the list
+      contents: write
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      # Gradle downloads the JDK it needs, see gradle/gradle-daemon-jvm.properties
+      - name: Report libraries
+        uses: gradle/actions/dependency-submission@e8fca55a592a1b6a1217db26eec54c8faaf5aceb # v6.5.0
+        with:
+          dependency-graph: generate-and-submit
+          # Only what is part of the apps, without the tools for building and testing
+          dependency-graph-include-projects: ':app:.*'
+          dependency-graph-include-configurations: '.*[rR]eleaseRuntimeClasspath'
