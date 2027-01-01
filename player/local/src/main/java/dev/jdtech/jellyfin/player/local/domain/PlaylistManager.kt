@@ -2,21 +2,29 @@ package dev.jdtech.jellyfin.player.local.domain
 
 import androidx.core.net.toUri
 import androidx.media3.common.MimeTypes
+import dev.jdtech.jellyfin.models.DownloadQuality
 import dev.jdtech.jellyfin.models.FindroidChapter
 import dev.jdtech.jellyfin.models.FindroidEpisode
 import dev.jdtech.jellyfin.models.FindroidItem
 import dev.jdtech.jellyfin.models.FindroidMovie
+import dev.jdtech.jellyfin.models.FindroidSource
 import dev.jdtech.jellyfin.models.FindroidSourceType
 import dev.jdtech.jellyfin.models.FindroidSources
 import dev.jdtech.jellyfin.models.PARTIAL_DOWNLOAD_SUFFIX
+import dev.jdtech.jellyfin.models.PieceList
+import dev.jdtech.jellyfin.models.piecesFileOf
 import dev.jdtech.jellyfin.player.core.domain.models.ExternalSubtitle
 import dev.jdtech.jellyfin.player.core.domain.models.PlayerChapter
 import dev.jdtech.jellyfin.player.core.domain.models.PlayerItem
 import dev.jdtech.jellyfin.player.core.domain.models.TrickplayInfo
+import dev.jdtech.jellyfin.player.local.data.PiecesDataSource
 import dev.jdtech.jellyfin.repository.JellyfinRepository
 import dev.jdtech.jellyfin.repository.LocalFallback
 import java.util.UUID
 import javax.inject.Inject
+import kotlinx.coroutines.CancellationException
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.withContext
 import org.jellyfin.sdk.model.api.BaseItemKind
 import org.jellyfin.sdk.model.api.ItemFields
 import org.jellyfin.sdk.model.api.MediaStreamType
@@ -222,9 +230,11 @@ class PlaylistManager @Inject internal constructor(private val localFallback: Lo
         val mediaSources = repository.getMediaSources(id, true)
         val mediaSource =
             if (mediaSourceIndex == null) {
-                // A partial download must never be preferred over the remote source
+                // A partial download must never be preferred over the remote source, unless it is a
+                // smaller one that can't be combined with it
                 val completeSources = mediaSources.filterNot { it.isPartialDownload }
                 completeSources.firstOrNull { it.type == FindroidSourceType.LOCAL }
+                    ?: mediaSources.firstOrNull { it.hasEnoughPieces(playbackPosition) }
                     ?: completeSources.firstOrNull()
                     ?: mediaSources.firstOrNull { it.canPlay }
                     ?: error("No playable source available for ${this.name}")
@@ -269,14 +279,20 @@ class PlaylistManager @Inject internal constructor(private val localFallback: Lo
                 }
                 else -> null
             }
+        val pieces = mediaSource.readPieces()
         return PlayerItem(
             name = name,
             itemId = id,
             mediaSourceId = mediaSource.id,
-            mediaSourceUri = mediaSource.path,
+            mediaSourceUri =
+                if (pieces != null) PiecesDataSource.createUri(mediaSource.path).toString()
+                else mediaSource.path,
             remoteSize =
-                if (mediaSource.type == FindroidSourceType.REMOTE) mediaSource.size
-                else mediaSource.partialDownloadSize,
+                when {
+                    pieces != null -> 0
+                    mediaSource.type == FindroidSourceType.REMOTE -> mediaSource.size
+                    else -> mediaSource.partialDownloadSize
+                },
             isPartialDownload = mediaSource.isPartialDownload,
             playbackPosition = playbackPosition,
             parentIndexNumber = if (this is FindroidEpisode) parentIndexNumber else null,
@@ -286,6 +302,41 @@ class PlaylistManager @Inject internal constructor(private val localFallback: Lo
             chapters = chapters.toPlayerChapters(),
             trickplayInfo = trickplayInfo,
         )
+    }
+
+    /** Null if it isn't a converted download. */
+    private suspend fun FindroidSource.readPieces(): PieceList? =
+        if (type != FindroidSourceType.LOCAL || quality == DownloadQuality.ORIGINAL) null
+        else withContext(Dispatchers.IO) { PieceList.read(piecesFileOf(path)) }
+
+    /** Saves mobile data, and is better than a server that is too slow for the original. */
+    private suspend fun FindroidSource.hasEnoughPieces(positionMillis: Long): Boolean {
+        if (!isPartialDownload) return false
+        val pieces = readPieces() ?: return false
+        return pieces.availableMicros / 1000 >= positionMillis + MIN_PIECES_AHEAD_MILLIS
+    }
+
+    /**
+     * Looks for another way to play an item, when its partial download can't be continued.
+     *
+     * @return Null if there is none, for example without a connection.
+     */
+    suspend fun getAlternative(current: PlayerItem, positionMillis: Long): PlayerItem? {
+        val item = items.find { it.id == current.itemId } ?: return null
+        return try {
+            localFallback
+                .load { item.toPlayerItem(it, null, positionMillis) }
+                .takeIf { it.mediaSourceUri != current.mediaSourceUri }
+        } catch (e: CancellationException) {
+            throw e
+        } catch (e: Exception) {
+            Timber.w(e)
+            null
+        }
+    }
+
+    private companion object {
+        const val MIN_PIECES_AHEAD_MILLIS = 5 * 60 * 1000L
     }
 
     private fun List<FindroidChapter>.toPlayerChapters(): List<PlayerChapter> {

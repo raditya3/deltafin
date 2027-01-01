@@ -251,6 +251,9 @@ private fun EpisodeScreenLayout(
                         onDownloadResumeClick = {
                             onDownloaderAction(DownloaderAction.ResumeDownload)
                         },
+                        onSwitchDownloadQualityClick = {
+                            onDownloaderAction(DownloaderAction.SwitchQuality(episode))
+                        },
                         onDownloadDeleteClick = {
                             onDownloaderAction(DownloaderAction.DeleteDownload(episode))
                         },

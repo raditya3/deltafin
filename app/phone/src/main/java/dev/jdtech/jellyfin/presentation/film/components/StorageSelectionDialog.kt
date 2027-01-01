@@ -1,6 +1,7 @@
 package dev.jdtech.jellyfin.presentation.film.components
 
 import androidx.compose.foundation.clickable
+import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxWidth
@@ -15,6 +16,7 @@ import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.tooling.preview.Preview
 import androidx.compose.ui.unit.dp
 import dev.jdtech.jellyfin.core.R as CoreR
+import dev.jdtech.jellyfin.core.presentation.downloader.DownloaderState
 import dev.jdtech.jellyfin.presentation.components.BaseDialog
 import dev.jdtech.jellyfin.presentation.theme.FindroidTheme
 import dev.jdtech.jellyfin.presentation.theme.spacings
@@ -24,6 +26,8 @@ fun StorageSelectionDialog(
     storageLocations: List<String>,
     onSelect: (storageIndex: Int) -> Unit,
     onDismiss: () -> Unit,
+    state: DownloaderState = DownloaderState(),
+    onSwitchQualityClick: () -> Unit = {},
 ) {
     BaseDialog(
         title = stringResource(CoreR.string.select_storage_location),
@@ -32,6 +36,23 @@ fun StorageSelectionDialog(
         Column(
             modifier = Modifier.fillMaxWidth().padding(bottom = MaterialTheme.spacings.default),
         ) {
+            state.plan?.let { plan ->
+                Row(
+                    modifier =
+                        Modifier.fillMaxWidth()
+                            .padding(horizontal = MaterialTheme.spacings.default),
+                    horizontalArrangement = Arrangement.SpaceBetween,
+                    verticalAlignment = Alignment.CenterVertically,
+                ) {
+                    Text(
+                        text = describe(plan),
+                        modifier = Modifier.weight(1f),
+                        color = MaterialTheme.colorScheme.onSurfaceVariant,
+                        style = MaterialTheme.typography.bodyMedium,
+                    )
+                    SwitchQualityButton(state, onSwitchQualityClick)
+                }
+            }
             storageLocations.forEachIndexed { i, storageLocation ->
                 Row(
                     modifier =

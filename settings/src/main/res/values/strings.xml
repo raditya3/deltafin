@@ -31,6 +31,14 @@
     <string name="pref_player_chapter_markers_summary">Display chapter markers on the timebar</string>
     <string name="pref_player_gestures_seek_trickplay">Trickplay on seek gesture</string>
     <string name="pref_player_gestures_seek_trickplay_summary">Display preview images on seek gesture</string>
+    <string name="download_quality">Quality</string>
+    <string name="download_quality_original">Original</string>
+    <string name="download_quality_high">High</string>
+    <string name="download_quality_medium">Medium</string>
+    <string name="download_quality_small">Small</string>
+    <string name="download_quality_high_size">High, up to 1.8 GB per hour</string>
+    <string name="download_quality_medium_size">Medium, up to 900 MB per hour</string>
+    <string name="download_quality_small_size">Small, up to 450 MB per hour</string>
     <string name="download_mobile_data">Download using mobile data</string>
     <string name="download_roaming">Download when roaming</string>
     <string name="download_on_battery">Download on battery power</string>

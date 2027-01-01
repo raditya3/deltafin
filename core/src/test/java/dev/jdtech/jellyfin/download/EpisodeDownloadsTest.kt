@@ -3,6 +3,7 @@ package dev.jdtech.jellyfin.download
 import dev.jdtech.jellyfin.download.FakeShowRepository.Companion.local
 import dev.jdtech.jellyfin.download.FakeShowRepository.Companion.seasonId
 import dev.jdtech.jellyfin.models.DownloadError
+import dev.jdtech.jellyfin.models.DownloadQuality
 import dev.jdtech.jellyfin.models.DownloadType
 import dev.jdtech.jellyfin.models.FindroidEpisode
 import dev.jdtech.jellyfin.testing.TestEnvironment
@@ -89,6 +90,64 @@ class EpisodeDownloadsTest {
 
         assertEquals(listOf("1x3", "1x5", "1x6", "1x7", "1x8"), choices.next.numbers)
         assertEquals(listOf("1x3", "1x5", "1x6", "1x7", "1x8", "1x9"), choices.season.numbers)
+    }
+
+    /** One hour with 16 Mbit/s. */
+    private fun makeLarge(season: Int, number: Int) =
+        repository.replace(season, number) { episode ->
+            episode.copy(
+                sources =
+                    episode.sources.map {
+                        it.copy(size = 7_200_000_000, runtimeTicks = 36_000_000_000)
+                    },
+            )
+        }
+
+    @Test
+    fun `offers smaller files`() = runBlocking {
+        repository.addSeason(1, size = 2)
+        makeLarge(1, 1)
+
+        val choices = loadSeason()
+
+        val (large, small) = choices.next
+        assertEquals(7_200_000_000, large.bytes)
+        assertEquals(DownloadQuality.ORIGINAL, large.quality)
+        assertEquals(900_000_000, large.asSmaller().bytes)
+        assertEquals(DownloadQuality.MEDIUM, large.asSmaller().quality)
+        assertNull(small.smaller)
+        assertEquals("Not worth it", small, small.asSmaller())
+
+        assertNull(downloads.download(choices.next.map { it.asSmaller() }, storageIndex = 0))
+        val qualities = choices.next.map { database.getSource(it.sourceId)!!.quality }
+        assertEquals(listOf(DownloadQuality.MEDIUM, DownloadQuality.ORIGINAL), qualities)
+        assertEquals(900_001_000, storedFreeBytes() - downloads.getVolumes().first().freeBytes)
+    }
+
+    private fun storedFreeBytes() =
+        stack.storage.getAvailableBytes(stack.storage.getVolumes().first().value) -
+            RESERVED_STORAGE_BYTES
+
+    @Test
+    fun `continues a failed episode in the quality in which it was started`() = runBlocking {
+        repository.addSeason(1, size = 1)
+        makeLarge(1, 1)
+        val episode = loadSeason().next.single().asSmaller()
+        assertNull(downloads.download(listOf(episode), storageIndex = 0))
+        val video = videoOf(episode.episode)
+        database.setDownloadProgress(video.id, 100, 800_000_000, null)
+        database.failDownloads(video.sourceId, DownloadError.CONVERSION_FAILED)
+        val source = database.getSource(video.sourceId)!!
+        repository.replace(1, 1) {
+            val local = local(it.sources.first(), source.path).copy(quality = source.quality)
+            it.copy(sources = it.sources + local)
+        }
+
+        val failed = loadSeason().next.single()
+
+        assertEquals(DownloadQuality.MEDIUM, failed.quality)
+        assertEquals(799_999_900, failed.bytes)
+        assertNull(failed.smaller)
     }
 
     @Test

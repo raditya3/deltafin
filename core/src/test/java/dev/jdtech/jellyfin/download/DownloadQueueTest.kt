@@ -141,6 +141,31 @@ class DownloadQueueTest {
     }
 
     @Test
+    fun `doesn't wait for subtitles that the server is still preparing`() = runBlocking {
+        val first = add("a", DownloadType.SUBTITLE)
+        add("a", DownloadType.SUBTITLE)
+        add("a", DownloadType.VIDEO)
+        var isVideoFinished = false
+        result = {
+            when {
+                it.type == DownloadType.VIDEO -> {
+                    isVideoFinished = true
+                    DownloadStep.Done
+                }
+                isVideoFinished -> DownloadStep.Done
+                else -> DownloadStep.NotReady
+            }
+        }
+
+        assertEquals(DownloadQueue.Outcome.FINISHED, queue.process())
+
+        val types = processed.map { it.second }
+        val subtitle = DownloadType.SUBTITLE
+        assertEquals(listOf(subtitle, DownloadType.VIDEO, subtitle, subtitle), types)
+        assertNull(database.getDownload(first))
+    }
+
+    @Test
     fun `fails the item when the video fails`() = runBlocking {
         val video = add("a", DownloadType.VIDEO)
         val trickplay = add("a", DownloadType.TRICKPLAY)

@@ -1,6 +1,5 @@
 package dev.jdtech.jellyfin.presentation.film.components
 
-import android.text.format.Formatter
 import androidx.activity.compose.LocalActivity
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
@@ -11,6 +10,7 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.selection.selectable
 import androidx.compose.foundation.selection.selectableGroup
+import androidx.compose.foundation.selection.toggleable
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.Button
 import androidx.compose.material3.CircularProgressIndicator
@@ -21,13 +21,13 @@ import androidx.compose.material3.ModalBottomSheet
 import androidx.compose.material3.RadioButton
 import androidx.compose.material3.SheetValue
 import androidx.compose.material3.Surface
+import androidx.compose.material3.Switch
 import androidx.compose.material3.Text
 import androidx.compose.material3.rememberBottomSheetState
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.alpha
-import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.res.pluralStringResource
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.Role
@@ -38,10 +38,12 @@ import dev.jdtech.jellyfin.core.R as CoreR
 import dev.jdtech.jellyfin.core.presentation.downloader.EpisodeDownloadAction
 import dev.jdtech.jellyfin.core.presentation.downloader.EpisodeDownloadSheetState
 import dev.jdtech.jellyfin.core.presentation.dummy.dummyEpisode
+import dev.jdtech.jellyfin.download.DownloadPlan
 import dev.jdtech.jellyfin.download.DownloadVolume
 import dev.jdtech.jellyfin.download.EpisodeChoices
 import dev.jdtech.jellyfin.download.EpisodeDownload
 import dev.jdtech.jellyfin.download.totalBytes
+import dev.jdtech.jellyfin.models.DownloadQuality
 import dev.jdtech.jellyfin.presentation.theme.FindroidTheme
 import dev.jdtech.jellyfin.presentation.theme.spacings
 
@@ -122,17 +124,24 @@ private fun Choices(
                     choices.next.size.coerceAtLeast(1).let {
                         pluralStringResource(CoreR.plurals.episode_downloads_next, it, it)
                     },
-                details = nextDetails(choices),
+                details = nextDetails(choices, state.next),
                 isSelected = !state.isWholeSeason,
                 isEnabled = choices.next.isNotEmpty(),
                 onClick = { onAction(EpisodeDownloadAction.SelectWholeSeason(false)) },
             )
             Choice(
                 title = stringResource(CoreR.string.episode_downloads_season),
-                details = seasonDetails(choices),
+                details = seasonDetails(choices, state.season),
                 isSelected = state.isWholeSeason,
                 isEnabled = choices.season.isNotEmpty(),
                 onClick = { onAction(EpisodeDownloadAction.SelectWholeSeason(true)) },
+            )
+        }
+        if (state.canBeSmaller) {
+            HorizontalDivider()
+            SmallerSwitch(
+                isChecked = state.isSmaller,
+                onCheckedChange = { onAction(EpisodeDownloadAction.SelectSmaller(it)) },
             )
         }
         if (state.volumes.size > 1) {
@@ -223,6 +232,32 @@ private fun Choice(
 }
 
 @Composable
+private fun SmallerSwitch(isChecked: Boolean, onCheckedChange: (Boolean) -> Unit) {
+    Row(
+        modifier =
+            Modifier.fillMaxWidth()
+                .toggleable(
+                    value = isChecked,
+                    role = Role.Switch,
+                    onValueChange = onCheckedChange,
+                )
+                .padding(vertical = MaterialTheme.spacings.small),
+        horizontalArrangement = Arrangement.spacedBy(MaterialTheme.spacings.medium),
+        verticalAlignment = Alignment.CenterVertically,
+    ) {
+        Column(modifier = Modifier.weight(1f)) {
+            Text(text = stringResource(CoreR.string.episode_downloads_smaller))
+            Text(
+                text = stringResource(CoreR.string.episode_downloads_smaller_message),
+                color = MaterialTheme.colorScheme.onSurfaceVariant,
+                style = MaterialTheme.typography.bodyMedium,
+            )
+        }
+        Switch(checked = isChecked, onCheckedChange = null)
+    }
+}
+
+@Composable
 private fun Note(text: String, isError: Boolean = false) {
     val colors = MaterialTheme.colorScheme
     Text(
@@ -244,8 +279,7 @@ private fun SheetButton(text: String, onClick: () -> Unit, enabled: Boolean = tr
 }
 
 @Composable
-private fun nextDetails(choices: EpisodeChoices): String {
-    val episodes = choices.next
+private fun nextDetails(choices: EpisodeChoices, episodes: List<EpisodeDownload>): String {
     if (choices.isEverythingWatched) return stringResource(CoreR.string.episode_downloads_watched)
     if (episodes.isEmpty()) return stringResource(CoreR.string.episode_downloads_nothing)
     val first = position(episodes.first())
@@ -256,17 +290,17 @@ private fun nextDetails(choices: EpisodeChoices): String {
 }
 
 @Composable
-private fun seasonDetails(choices: EpisodeChoices): String {
+private fun seasonDetails(choices: EpisodeChoices, episodes: List<EpisodeDownload>): String {
     val details =
-        if (choices.season.isEmpty()) stringResource(CoreR.string.episode_downloads_nothing)
+        if (episodes.isEmpty()) stringResource(CoreR.string.episode_downloads_nothing)
         else
             withSize(
                 pluralStringResource(
                     CoreR.plurals.episode_downloads_count,
-                    choices.season.size,
-                    choices.season.size,
+                    episodes.size,
+                    episodes.size,
                 ),
-                choices.season,
+                episodes,
             )
     return listOfNotNull(choices.seasonName, details).joinToString(" · ")
 }
@@ -284,7 +318,12 @@ private fun position(download: EpisodeDownload): String =
 private fun withSize(text: String, episodes: List<EpisodeDownload>): String {
     val bytes = episodes.totalBytes
     if (bytes == 0L) return text
-    return stringResource(CoreR.string.episode_downloads_with_size, text, formatSize(bytes))
+    val isLimit = episodes.any { it.quality != DownloadQuality.ORIGINAL }
+    return stringResource(
+        CoreR.string.episode_downloads_with_size,
+        text,
+        formatSize(bytes, isLimit),
+    )
 }
 
 @Composable
@@ -295,16 +334,17 @@ private fun volumeName(volume: DownloadVolume): String =
         formatSize(volume.freeBytes.coerceAtLeast(0)),
     )
 
-@Composable
-private fun formatSize(bytes: Long): String =
-    Formatter.formatShortFileSize(LocalContext.current, bytes)
-
 @PreviewLightDark
 @Composable
 private fun EpisodeDownloadSheetPreview() {
     val episodes =
         List(5) {
-            EpisodeDownload(dummyEpisode.copy(indexNumber = it + 4), "source", 650_000_000)
+            EpisodeDownload(
+                episode = dummyEpisode.copy(indexNumber = it + 4),
+                sourceId = "source",
+                bytes = 650_000_000,
+                smaller = DownloadPlan("source", DownloadQuality.MEDIUM, 300_000_000),
+            )
         }
     FindroidTheme {
         Surface {

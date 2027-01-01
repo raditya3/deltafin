@@ -89,6 +89,35 @@ class EpisodeDownloadViewModelTest {
     }
 
     @Test
+    fun `downloads smaller files, and remembers that`() = runBlocking {
+        openSheet()
+        assertFalse("They are small already", sheet.canBeSmaller)
+        for (number in 1..7) {
+            repository.replace(1, number) { episode ->
+                episode.copy(
+                    sources =
+                        episode.sources.map {
+                            it.copy(size = 7_200_000_000, runtimeTicks = 36_000_000_000)
+                        },
+                )
+            }
+        }
+        openSheet()
+        assertTrue(sheet.canBeSmaller)
+        assertFalse(sheet.isSmaller)
+        assertEquals("10 GB are free", 1, sheet.fitting.size)
+
+        viewModel.onAction(EpisodeDownloadAction.SelectSmaller(true))
+        assertEquals(5, sheet.fitting.size)
+        viewModel.onAction(EpisodeDownloadAction.Download)
+        awaitQueued(5)
+
+        openSheet()
+        assertTrue(sheet.isSmaller)
+        assertEquals(900_000_000, sheet.season.first().bytes)
+    }
+
+    @Test
     fun `offers as many episodes as fit`() = runBlocking {
         for (number in 1..7) {
             repository.replace(1, number) { episode ->

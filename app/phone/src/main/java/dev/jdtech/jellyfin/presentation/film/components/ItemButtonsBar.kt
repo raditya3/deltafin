@@ -55,6 +55,7 @@ fun ItemButtonsBar(
     onDownloadStartNowClick: () -> Unit = {},
     onDownloadPauseClick: () -> Unit = {},
     onDownloadResumeClick: () -> Unit = {},
+    onSwitchDownloadQualityClick: () -> Unit = {},
     onDownloadDeleteClick: () -> Unit,
     onTrailerClick: (uri: String) -> Unit,
     modifier: Modifier = Modifier,
@@ -203,6 +204,7 @@ fun ItemButtonsBar(
                             onStartNowClick = onDownloadStartNowClick,
                             onPauseClick = onDownloadPauseClick,
                             onResumeClick = onDownloadResumeClick,
+                            onSwitchQualityClick = onSwitchDownloadQualityClick,
                         )
                         Spacer(Modifier.height(MaterialTheme.spacings.small))
                     }
@@ -230,6 +232,8 @@ fun ItemButtonsBar(
                     storageSelectionDialogOpen = false
                 },
                 onDismiss = { storageSelectionDialogOpen = false },
+                state = downloaderState ?: DownloaderState(),
+                onSwitchQualityClick = onSwitchDownloadQualityClick,
             )
         }
         if (cancelDownloadDialogOpen) {

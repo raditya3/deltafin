@@ -16,6 +16,7 @@ Deltafin requires Jellyfin server version 12.0 or higher.
 - Downloads made for slow and unstable connections
   - Continue where they stopped after a lost connection, or after the app was closed
   - A notification when a download has stopped and needs you to open the app
+- Smaller downloads: the server makes a video smaller first, to save data, time and storage
 - Play a video while it is still downloading, or when only a part of it is downloaded
   - Parts that are already downloaded are never streamed again (ExoPlayer only)
 - The player shows if a video is loaded from the download or from the server

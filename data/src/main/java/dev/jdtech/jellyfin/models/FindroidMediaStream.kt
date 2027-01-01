@@ -28,7 +28,8 @@ fun MediaStream.toFindroidMediaStream(jellyfinRepository: JellyfinRepository): F
         type = type,
         codec = codec.orEmpty(),
         isExternal = isExternal,
-        path = jellyfinRepository.getBaseUrl() + deliveryUrl,
+        // Only subtitles that the server sends as a file have an address
+        path = deliveryUrl?.let { jellyfinRepository.getBaseUrl() + it },
         channelLayout = channelLayout,
         videoRangeType = videoRangeType,
         height = height,

@@ -1,5 +1,6 @@
 package dev.jdtech.jellyfin.download
 
+import dev.jdtech.jellyfin.models.DownloadQuality
 import dev.jdtech.jellyfin.models.FindroidEpisode
 
 /** How many episodes are suggested, enough for a few evenings without a connection. */
@@ -9,8 +10,24 @@ const val NEXT_EPISODES = 5
  * An episode that is neither on the device nor in the queue.
  *
  * @property bytes What still has to be downloaded, 0 when unknown.
+ * @property quality Of a download that is continued, otherwise the original.
+ * @property smaller What can be downloaded instead. Null if there is nothing smaller.
  */
-data class EpisodeDownload(val episode: FindroidEpisode, val sourceId: String, val bytes: Long)
+data class EpisodeDownload(
+    val episode: FindroidEpisode,
+    val sourceId: String,
+    val bytes: Long,
+    val quality: DownloadQuality = DownloadQuality.ORIGINAL,
+    val smaller: DownloadPlan? = null,
+) {
+    fun asSmaller(): EpisodeDownload =
+        if (smaller == null) this else EpisodeDownload(episode, smaller)
+
+    constructor(
+        episode: FindroidEpisode,
+        plan: DownloadPlan,
+    ) : this(episode, plan.sourceId, plan.bytes, plan.quality)
+}
 
 /**
  * What can be downloaded of a show or season, each in the order in which it is watched.

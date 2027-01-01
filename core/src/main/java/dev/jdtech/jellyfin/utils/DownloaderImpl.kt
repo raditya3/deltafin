@@ -6,6 +6,7 @@ import android.text.format.Formatter
 import dagger.hilt.android.qualifiers.ApplicationContext
 import dev.jdtech.jellyfin.core.R as CoreR
 import dev.jdtech.jellyfin.database.ServerDatabaseDao
+import dev.jdtech.jellyfin.download.ConversionDownloader
 import dev.jdtech.jellyfin.download.DownloadConditions
 import dev.jdtech.jellyfin.download.DownloadGate
 import dev.jdtech.jellyfin.download.DownloadNotifications
@@ -19,6 +20,7 @@ import dev.jdtech.jellyfin.download.RESERVED_STORAGE_BYTES
 import dev.jdtech.jellyfin.download.isSafeName
 import dev.jdtech.jellyfin.download.messageRes
 import dev.jdtech.jellyfin.models.DownloadDto
+import dev.jdtech.jellyfin.models.DownloadQuality
 import dev.jdtech.jellyfin.models.DownloadState
 import dev.jdtech.jellyfin.models.DownloadType
 import dev.jdtech.jellyfin.models.FindroidEpisode
@@ -84,8 +86,8 @@ constructor(
             val queuedAt = System.currentTimeMillis()
             var added = 0
             try {
-                val error = requests.firstNotNullOfOrNull { (item, sourceId) ->
-                    queueOrRetry(item, sourceId, storageIndex, queuedAt + added).also {
+                val error = requests.firstNotNullOfOrNull { request ->
+                    queueOrRetry(request, storageIndex, queuedAt + added).also {
                         if (it == null) added++
                     }
                 }
@@ -100,18 +102,44 @@ constructor(
         }
 
     private suspend fun queueOrRetry(
-        item: FindroidItem,
-        sourceId: String,
+        request: DownloadRequest,
         storageIndex: Int,
         queuedAt: Long,
     ): UiText? {
+        val sourceId = request.sourceId
         if (database.getDownloadsBySourceId(sourceId).isEmpty()) {
-            return queueItem(item, sourceId, storageIndex, queuedAt)
+            return queueItem(request, storageIndex, queuedAt)
         }
         database.requeueFailedDownloads(sourceId)
         notifications.cancelResult(sourceId)
         return null
     }
+
+    override suspend fun replaceDownload(sourceId: String, request: DownloadRequest): UiText? =
+        withContext(NonCancellable + Dispatchers.IO) {
+            val source =
+                database.getSource(sourceId)
+                    ?: return@withContext downloadItems(listOf(request), storageIndex = 0)
+            val queuedAt = database.getDownloadsBySourceId(sourceId).minOfOrNull { it.queuedAt }
+            val volume = storage.getVolumes().find { File(source.path).startsWith(it.value) }
+            val neededBytes = request.bytes + RESERVED_STORAGE_BYTES - File(source.path).length()
+            if (volume == null) {
+                return@withContext UiText.StringResource(CoreR.string.storage_unavailable)
+            }
+            // Checked before the current download is lost
+            checkStorage(volume.value, neededBytes)?.let {
+                return@withContext it
+            }
+            deleteFiles(request.item, source.toFindroidSource(database))
+            try {
+                queueItem(request, volume.index, queuedAt ?: System.currentTimeMillis()).also {
+                    scheduler.start()
+                }
+            } catch (e: Exception) {
+                Timber.e(e)
+                UiText.StringResource(CoreR.string.unknown_error)
+            }
+        }
 
     override suspend fun pauseDownload(sourceId: String) =
         withContext(NonCancellable + Dispatchers.IO) {
@@ -131,12 +159,23 @@ constructor(
         scheduler.startNow()
     }
 
+    private fun checkStorage(volume: File, neededBytes: Long): UiText? {
+        val availableBytes = storage.getAvailableBytes(volume)
+        if (availableBytes >= neededBytes) return null
+        return UiText.StringResource(
+            CoreR.string.not_enough_storage,
+            Formatter.formatFileSize(context, neededBytes),
+            Formatter.formatFileSize(context, availableBytes),
+        )
+    }
+
     private suspend fun queueItem(
-        item: FindroidItem,
-        sourceId: String,
+        request: DownloadRequest,
         storageIndex: Int,
         queuedAt: Long,
     ): UiText? {
+        val item = request.item
+        val sourceId = request.sourceId
         val existingPath = database.getSource(sourceId)?.path
         if (existingPath != null && !existingPath.endsWith(PARTIAL_DOWNLOAD_SUFFIX)) {
             // Already downloaded
@@ -148,14 +187,8 @@ constructor(
         val volume =
             storage.getVolume(storageIndex)
                 ?: return UiText.StringResource(CoreR.string.storage_unavailable)
-        val availableBytes = storage.getAvailableBytes(volume)
-        val neededBytes = source.size + RESERVED_STORAGE_BYTES
-        if (availableBytes < neededBytes) {
-            return UiText.StringResource(
-                CoreR.string.not_enough_storage,
-                Formatter.formatFileSize(context, neededBytes),
-                Formatter.formatFileSize(context, availableBytes),
-            )
+        checkStorage(volume, request.bytes + RESERVED_STORAGE_BYTES)?.let {
+            return it
         }
 
         val serverId =
@@ -184,7 +217,7 @@ constructor(
             }
         }
         database.insertDownloads(
-            source = source.toFindroidSourceDto(item.id, path),
+            source = source.toFindroidSourceDto(item.id, path, request.quality),
             userData = item.toFindroidUserDataDto(userId),
             downloads =
                 types.map { type ->
@@ -198,7 +231,7 @@ constructor(
                             path.takeIf {
                                 type == DownloadType.METADATA || type == DownloadType.VIDEO
                             },
-                        totalBytes = if (type == DownloadType.METADATA) source.size else 0,
+                        totalBytes = if (type == DownloadType.METADATA) request.bytes else 0,
                         queuedAt = queuedAt,
                     )
                 },
@@ -248,6 +281,7 @@ constructor(
         database.deleteSource(source.id)
         File(path).delete()
         MediaIndexDownloader.delete(indexFileOf(path))
+        ConversionDownloader.deleteFiles(path)
 
         val mediaStreams = database.getMediaStreamsBySourceId(source.id)
         for (mediaStream in mediaStreams) {
@@ -267,7 +301,11 @@ constructor(
                 networkMonitor.status,
                 conditions.isWaitingForBattery,
             ) { download, network, isBatteryLow ->
-                download?.toDownloadProgress(network, isBatteryLow)
+                download?.toDownloadProgress(
+                    network = network,
+                    isBatteryLow = isBatteryLow,
+                    quality = database.getSource(sourceId)?.quality,
+                )
             }
             .distinctUntilChanged()
             .transformLatest { progress ->
@@ -280,7 +318,13 @@ constructor(
                     source == null -> emit(DownloadProgress())
                     !source.path.endsWith(PARTIAL_DOWNLOAD_SUFFIX) ->
                         emit(DownloadProgress(DownloadManager.STATUS_SUCCESSFUL, 1f))
-                    else -> emit(DownloadProgress(DownloadManager.STATUS_FAILED))
+                    else ->
+                        emit(
+                            DownloadProgress(
+                                status = DownloadManager.STATUS_FAILED,
+                                quality = source.quality,
+                            ),
+                        )
                 }
             }
             .distinctUntilChanged()
@@ -289,6 +333,7 @@ constructor(
     private fun DownloadDto.toDownloadProgress(
         network: NetworkStatus,
         isBatteryLow: Boolean,
+        quality: DownloadQuality?,
     ): DownloadProgress {
         val waitReason =
             DownloadWaitReason.of(state, network, conditions.requiredNetworkType, isBatteryLow)
@@ -297,6 +342,9 @@ constructor(
             canStartNow = waitReason == DownloadWaitReason.BATTERY,
             canPause = state != DownloadState.PAUSED && state != DownloadState.FAILED,
             canResume = state == DownloadState.PAUSED,
+            quality = quality,
+            downloadedBytes = downloadedBytes,
+            totalBytes = totalBytes,
             status =
                 when (state) {
                     DownloadState.QUEUED ->

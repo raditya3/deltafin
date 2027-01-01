@@ -10,8 +10,16 @@ import dev.jdtech.jellyfin.settings.domain.AppPreferences
 import java.util.UUID
 import javax.inject.Inject
 
-/** The connection with one server, as one user. */
-class DownloadSession(val api: JellyfinApi, val repository: JellyfinRepository) {
+/**
+ * The connection with one server, as one user.
+ *
+ * @property audioLanguage What the user prefers, a converted video has only one.
+ */
+class DownloadSession(
+    val api: JellyfinApi,
+    val repository: JellyfinRepository,
+    val audioLanguage: String? = null,
+) {
     val baseUrl = repository.getBaseUrl().trimEnd('/')
 }
 
@@ -44,7 +52,11 @@ constructor(
             )
         api.api.update(baseUrl = address.address, accessToken = user.accessToken)
         api.userId = user.id
-        return DownloadSession(api, JellyfinRepositoryImpl(context, api, database, appPreferences))
+        return DownloadSession(
+            api = api,
+            repository = JellyfinRepositoryImpl(context, api, database, appPreferences),
+            audioLanguage = appPreferences.getValue(appPreferences.preferredAudioLanguage),
+        )
     }
 
     private companion object {

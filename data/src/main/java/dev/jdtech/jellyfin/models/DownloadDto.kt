@@ -32,6 +32,8 @@ enum class DownloadError {
     STORAGE_FULL,
     STORAGE_UNAVAILABLE,
     UNKNOWN,
+    /** The server didn't make the video smaller, but the original can still be downloaded. */
+    CONVERSION_FAILED,
 }
 
 /**
@@ -40,10 +42,12 @@ enum class DownloadError {
  * @property url Relative to the address of the server, or absolute when it is on another host. Null
  *   as long as the [DownloadType.METADATA] part has not been processed.
  * @property path The partial file, ending with [PARTIAL_DOWNLOAD_SUFFIX].
- * @property totalBytes 0 when unknown. For [DownloadType.METADATA] the expected size of the video,
- *   which is only known for sure when its own part has been started.
+ * @property totalBytes 0 when unknown, and an estimate for a converted video. For
+ *   [DownloadType.METADATA] the expected size of the video, which is only known for sure when its
+ *   own part has been started.
  * @property downloadedBytes The amount of bytes which are guaranteed to be stored in [path].
- * @property validator The ETag or Last-Modified header of the file on the server.
+ * @property validator The ETag or Last-Modified header of the file on the server. For a converted
+ *   video the position in the piece that is being downloaded, because every piece is a file there.
  */
 @Entity(tableName = "downloads", indices = [Index("sourceId")])
 data class DownloadDto(

@@ -47,6 +47,11 @@ If you change a flow, change its row and its tests as well.
 | Episodes can't be loaded | The sheet explains it and can try again. There is no button in offline mode | `EpisodeDownloadViewModelTest` |
 | Follow or cancel the episodes of a show or season | Shows how many are left and why they wait. "Cancel all" keeps the finished ones | `EpisodeDownloadsTest`, `EpisodeDownloadViewModelTest` |
 | Follow the progress | The button shows the progress, and why a download waits | `DownloaderViewModelTest`, `DownloadWaitReasonTest` |
+| Download a smaller version | Next to the size of the original, a smaller size is offered with one tap, if it saves enough and the server allows it. The choice is remembered, and can be changed in the settings. Until a tenth is loaded, a tap on the card changes to the other size | `DownloadPlannerTest`, `DownloaderViewModelTest`, `EpisodeDownloadViewModelTest`, `SettingsTest` |
+| The server makes a video smaller | It is loaded in pieces of 6 seconds, which are added to one file. Continues after an interruption with the missing piece, also when the server has forgotten its work. The server is told when it can stop | `ConversionFlowTest`, `TransportStreamTest`, `PieceListTest` |
+| The server can't make a video smaller | Tries a few times, then shows an error that offers the original | `ConversionFlowTest`, `DownloadPlannerTest` |
+| Subtitles of a smaller video | Embedded ones become files. The server can need minutes for them, so the video doesn't wait longer than 15 seconds | `ConversionFlowTest`, `DownloadQueueTest` |
+| Time left | Shown on the card once the speed is known | `RemainingTimeTest` |
 | Connection is lost | Continues at the same byte, never from the beginning | `ResumableFileDownloaderTest`, `DownloadFlowTest` |
 | App is closed or killed | The remaining downloads are scheduled again. The file is checked against the last safe position | `DownloadSchedulerTest`, `ResumableFileDownloaderTest` |
 | File changes on the server | Starts over instead of mixing two versions | `ResumableFileDownloaderTest`, `MediaIndexDownloaderTest` |
@@ -70,6 +75,7 @@ If you change a flow, change its row and its tests as well.
 | Play while downloading | Uses the bytes on the device, and only gets the missing ones from the server | `LocalFirstDataSourceTest`, `LocalFirstReaderTest` |
 | Seek in a partial download | Works offline within the downloaded part, because the index is downloaded first | `MediaIndexTest`, `MediaIndexDownloaderTest`, `LocalFirstReaderTest` |
 | Reach the missing part offline | Reports that it isn't downloaded yet | `LocalFirstDataSourceTest` |
+| Play an incomplete smaller download | Plays what is there, also offline and while it grows. Preferred over the server if at least 5 minutes are left to play. At the end of it, the original from the server takes over, or a message says that the part is missing | `PiecesDataSourceTest`, `PlaylistManagerTest` |
 | Label "From download" or "From server" | Follows where the bytes come from. The text itself is checked by hand | `LocalFirstReaderTest`, `LocalFirstDataSourceTest` |
 | Preview images while seeking | Loaded from the device when they are downloaded | `JellyfinRepositoryTest` |
 | Stop playback | Stores the position, except for the first 5%. Counts as watched near the end | `JellyfinRepositoryTest` |
