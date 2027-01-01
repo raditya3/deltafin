@@ -44,4 +44,10 @@ dependencies {
     implementation(libs.kotlinx.coroutines.android)
     implementation(libs.timber)
     testImplementation(projects.testing)
+
+    constraints {
+        implementation(libs.guava) {
+            because("ExoPlayer uses a version with a security problem, GHSA-xxph-c9ww-hj94")
+        }
+    }
 }
