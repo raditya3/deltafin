@@ -8,6 +8,7 @@ import dev.jdtech.jellyfin.film.presentation.downloads.DownloadsViewModel
 import dev.jdtech.jellyfin.film.presentation.episode.EpisodeAction
 import dev.jdtech.jellyfin.film.presentation.episode.EpisodeViewModel
 import dev.jdtech.jellyfin.film.presentation.favorites.FavoritesViewModel
+import dev.jdtech.jellyfin.film.presentation.home.HomeAction
 import dev.jdtech.jellyfin.film.presentation.home.HomeViewModel
 import dev.jdtech.jellyfin.film.presentation.library.LibraryAction
 import dev.jdtech.jellyfin.film.presentation.library.LibraryViewModel
@@ -46,6 +47,7 @@ import kotlinx.coroutines.flow.flowOf
 import kotlinx.coroutines.runBlocking
 import kotlinx.coroutines.withTimeout
 import org.jellyfin.sdk.api.client.exception.ApiClientException
+import org.jellyfin.sdk.api.client.exception.InvalidStatusException
 import org.jellyfin.sdk.model.api.BaseItemDto
 import org.jellyfin.sdk.model.api.BaseItemKind
 import org.jellyfin.sdk.model.api.ItemFields
@@ -322,18 +324,20 @@ class FilmViewModelsTest {
         assertNull(state.nextUpSection)
     }
 
+    private fun storeStartedDownload() = runBlocking {
+        val database = environment.database
+        for ((id, name) in listOf(UUID(1, 1) to "Started", UUID(1, 2) to "Not started")) {
+            val movie = TestItems.movie(id).copy(name = name)
+            database.insertMovie(movie.toFindroidMovieDto(TestServer.ID))
+            database.getUserDataOrCreateNew(id, TestEnvironment.USER_ID)
+        }
+        database.setPlaybackPositionTicks(UUID(1, 1), TestEnvironment.USER_ID, 500)
+    }
+
     @Test
     fun `continues with the downloads when the server can't be reached`() {
         environment.logIn()
-        runBlocking {
-            val database = environment.database
-            for ((id, name) in listOf(UUID(1, 1) to "Started", UUID(1, 2) to "Not started")) {
-                val movie = TestItems.movie(id).copy(name = name)
-                database.insertMovie(movie.toFindroidMovieDto(TestServer.ID))
-                database.getUserDataOrCreateNew(id, TestEnvironment.USER_ID)
-            }
-            database.setPlaybackPositionTicks(UUID(1, 1), TestEnvironment.USER_ID, 500)
-        }
+        storeStartedDownload()
         val error = ApiClientException("no connection")
         repository.error = error
         val viewModel = homeViewModel()
@@ -347,6 +351,30 @@ class FilmViewModelsTest {
         )
         // The other sections still need the server
         assertSame(error, state.error)
+
+        repository.error = null
+        viewModel.onAction(HomeAction.OnRetryClick)
+
+        val newState = viewModel.state.waitFor { !it.isLoading && it.error == null }
+        assertEquals(
+            listOf("Test movie"),
+            newState.resumeSection!!.homeSection.items.map { it.name },
+        )
+    }
+
+    @Test
+    fun `does not continue with the downloads when the user is logged out`() {
+        environment.logIn()
+        storeStartedDownload()
+        val error = InvalidStatusException(401)
+        repository.error = error
+        val viewModel = homeViewModel()
+
+        viewModel.loadData()
+
+        val state = viewModel.state.waitFor { !it.isLoading && it.error != null }
+        assertSame(error, state.error)
+        assertNull(state.resumeSection)
     }
 
     @Test

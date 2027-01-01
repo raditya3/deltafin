@@ -179,6 +179,56 @@ class JellyfinRepositoryTest {
     }
 
     @Test
+    fun `sends every position to the server, which decides what to continue`() = runBlocking {
+        storeMovie()
+        offline.getMovie(TestItems.MOVIE_ID)
+
+        online.postPlaybackProgress(TestItems.MOVIE_ID, positionTicks = 10, isPaused = false)
+        online.postPlaybackStop(TestItems.MOVIE_ID, 20, playedPercentage = 2)
+
+        val (progress, stop) = server.requests.map { it.url.encodedPath to it.body!!.utf8() }
+        assertEquals("/Sessions/Playing/Progress", progress.first)
+        assertTrue(progress.second, "\"PositionTicks\":10," in "${progress.second},")
+        assertEquals("/Sessions/Playing/Stopped", stop.first)
+        assertTrue(stop.second, "\"PositionTicks\":20," in stop.second.replace('}', ','))
+        assertFalse(userData().toBeSynced)
+    }
+
+    @Test
+    fun `continues with what the server lists when there is a connection`() = runBlocking {
+        storeEpisodes(1)
+        offline.getEpisode(UUID(2, 1))
+        offline.postPlaybackProgress(UUID(2, 1), positionTicks = 500, isPaused = false)
+        server.overrides["/resume"] = { server.items(ServerItems.movie()) }
+
+        assertEquals(listOf("Test movie"), online.getResumeItems().map { it.name })
+    }
+
+    @Test
+    fun `continues with a download that was stopped while the server can't be reached`() =
+        runBlocking {
+            storeMovie()
+            storeEpisodes(2)
+            offline.getResumeItems()
+            server.close()
+
+            online.postPlaybackStop(TestItems.MOVIE_ID, 500, playedPercentage = 50)
+            online.postPlaybackStop(UUID(2, 1), 500, playedPercentage = 50)
+
+            assertEquals(
+                listOf("Test movie", "Episode 1"),
+                offline.getResumeItems().map { it.name },
+            )
+            assertEquals(500, userData().playbackPositionTicks)
+            assertTrue(userData().toBeSynced)
+
+            online.postPlaybackStop(TestItems.MOVIE_ID, 20, playedPercentage = 2)
+            online.postPlaybackStop(UUID(2, 1), 950, playedPercentage = 95)
+
+            assertTrue(offline.getResumeItems().isEmpty())
+        }
+
+    @Test
     fun `sends changes right away when there is a connection`() = runBlocking {
         storeMovie()
         offline.getMovie(TestItems.MOVIE_ID)
