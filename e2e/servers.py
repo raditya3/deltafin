@@ -83,9 +83,9 @@ def item(item_id, name, kind, **extra):
                 BackdropImageTags=["y"], UserData=user_data(item_id)) | extra
 
 
-def playable(item_id, name, kind, seconds=20, size=None, **extra):
+def playable(item_id, name, kind, seconds=20, size=None, embedded=False, **extra):
     source_id = item_id.replace("-", "")
-    subtitle = stream(1, "Subtitle", Codec="srt", IsExternal=True, IsTextSubtitleStream=True,
+    subtitle = stream(1, "Subtitle", Codec="srt", IsExternal=not embedded, IsTextSubtitleStream=True,
                       SupportsExternalStream=True, Title="English", Language="eng",
                       DeliveryUrl=f"/Videos/{item_id}/{source_id}/Subtitles/1/0/Stream.srt")
     flags = dict.fromkeys(("IsRemote", "ReadAtNativeFramerate", "IgnoreDts", "IgnoreIndex", "GenPtsInput",
@@ -113,7 +113,7 @@ def episode(season, number, name):
 
 MOVIES = [playable(MOVIE, "Test Movie", "Movie"), playable(SECOND_MOVIE, "Second Movie", "Movie"),
           # Only its smaller version is real, the original has the same few seconds as the others
-          playable(LONG_MOVIE, "Long Movie", "Movie", seconds=1802, size=3_600_000_000)]
+          playable(LONG_MOVIE, "Long Movie", "Movie", seconds=1802, size=3_600_000_000, embedded=True)]
 EPISODES = [episode(1, 1, "Pilot"), episode(1, 2, "Second Episode")]
 EPISODES += [episode(1, number, f"Episode {number}") for number in range(3, 9)]
 EPISODES += [episode(2, number, f"Episode {number}") for number in range(1, 5)]
@@ -188,6 +188,9 @@ class Jellyfin(Handler):
             sources = found["MediaSources"]
             if '"EnableTranscoding":true' in body and settings["convert"]:
                 address = f"/videos/{found['Id']}/master.m3u8?PlaySessionId=new&ApiKey=test-token"
+                # Like the real server, which draws them into the picture unless told not to
+                if '"SubtitleStreamIndex":-1' not in body:
+                    address += "&SubtitleStreamIndex=2&SubtitleMethod=Encode"
                 sources = [source | dict(TranscodingUrl=address) for source in sources]
             return self.answer(dict(MediaSources=sources, PlaySessionId="session"))
         if path.endswith("/users/me"):
