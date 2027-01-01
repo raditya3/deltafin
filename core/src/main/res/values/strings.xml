@@ -116,6 +116,7 @@
     <string name="download_wait_wifi">Waiting for Wi-Fi</string>
     <string name="download_wait_battery">Waiting for a charger or %1$d%% battery</string>
     <string name="download_wait_charger">Waiting for a charger</string>
+    <string name="download_wait_server">The server is preparing the video</string>
     <string name="download_wait_retry">Continues automatically</string>
     <string name="download_stopped">Download stopped</string>
     <string name="download_stopped_wifi">Open Deltafin when you have Wi-Fi</string>
@@ -141,7 +142,15 @@
     <string name="episode_downloads_cancel_message">Episodes that are already downloaded stay on the device.</string>
     <string name="episode_downloads_keep">Keep downloading</string>
     <string name="download_downloading">Downloading…</string>
+    <string name="download_size_limit">up to %1$s</string>
+    <string name="download_smaller">Smaller: %1$s</string>
+    <string name="download_original">Original: %1$s</string>
+    <string name="download_minutes_left">%1$d min left</string>
+    <string name="download_hours_left">%1$d h %2$d min left</string>
+    <string name="episode_downloads_smaller">Smaller files</string>
+    <string name="episode_downloads_smaller_message">The server makes them smaller first, which takes longer</string>
     <string name="download_failed">Failed to download</string>
     <string name="download_error_server">The server doesn\'t allow this download, or the file no longer exists</string>
+    <string name="download_error_conversion">The server couldn\'t make this video smaller. Try again, or download the original</string>
     <string name="download_error_storage_full">There is not enough free storage. Free up some space and try again</string>
 </resources>

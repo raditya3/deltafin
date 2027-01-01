@@ -16,6 +16,10 @@ data class FindroidSource(
     val mediaStreams: List<FindroidMediaStream>,
     /** The size of the complete video, 0 when nothing of it can be played yet. */
     val partialDownloadSize: Long = 0,
+    /** Of the download, always the original for a file on the server. */
+    val quality: DownloadQuality = DownloadQuality.ORIGINAL,
+    /** 0 when unknown. Only known for a file on the server. */
+    val runtimeTicks: Long = 0,
 ) {
     /** True for a local file that is still being downloaded. */
     val isPartialDownload: Boolean
@@ -59,6 +63,7 @@ suspend fun MediaSourceInfo.toFindroidSource(
         size = size ?: 0,
         mediaStreams =
             mediaStreams?.map { it.toFindroidMediaStream(jellyfinRepository) } ?: emptyList(),
+        runtimeTicks = runTimeTicks ?: 0,
     )
 }
 
@@ -81,7 +86,15 @@ suspend fun FindroidSourceDto.toFindroidSource(
         size = File(path).length(),
         mediaStreams =
             serverDatabaseDao.getMediaStreamsBySourceId(id).map { it.toFindroidMediaStream() },
-        partialDownloadSize = download?.takeIf { it.downloadedBytes > 0 }?.totalBytes ?: 0,
+        partialDownloadSize =
+            download
+                ?.takeIf {
+                    if (quality == DownloadQuality.ORIGINAL) it.downloadedBytes > 0
+                    // Nothing can be played before the first piece is complete
+                    else PieceList.read(piecesFileOf(path))?.pieces?.isNotEmpty() == true
+                }
+                ?.totalBytes ?: 0,
+        quality = quality,
     )
 }
 

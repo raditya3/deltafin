@@ -53,6 +53,8 @@ class EpisodeDownloadViewModel @Inject constructor(private val episodeDownloads:
             is EpisodeDownloadAction.Retry -> opened?.let(::load)
             is EpisodeDownloadAction.SelectWholeSeason ->
                 updateSheet { it.copy(isWholeSeason = action.isWholeSeason, errorText = null) }
+            is EpisodeDownloadAction.SelectSmaller ->
+                updateSheet { it.copy(isSmaller = action.isSmaller, errorText = null) }
             is EpisodeDownloadAction.SelectStorage ->
                 updateSheet { it.copy(storageIndex = action.storageIndex, errorText = null) }
             is EpisodeDownloadAction.Download -> download()
@@ -74,6 +76,7 @@ class EpisodeDownloadViewModel @Inject constructor(private val episodeDownloads:
                 updateSheet {
                     it.copy(
                         choices = choices,
+                        isSmaller = episodeDownloads.isSmallerPreferred,
                         volumes = volumes,
                         storageIndex = volumes.firstOrNull()?.index ?: 0,
                         isWaitingForWifi = isWaitingForWifi,
@@ -97,6 +100,7 @@ class EpisodeDownloadViewModel @Inject constructor(private val episodeDownloads:
         val sheet = _state.value.sheet ?: return
         if (sheet.isAdding || sheet.fitting.isEmpty()) return
         updateSheet { it.copy(isAdding = true, errorText = null) }
+        if (sheet.canBeSmaller) episodeDownloads.isSmallerPreferred = sheet.isSmaller
         viewModelScope.launch {
             val errorText = episodeDownloads.download(sheet.fitting, sheet.storageIndex)
             _state.update { state ->

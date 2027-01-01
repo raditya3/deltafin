@@ -18,6 +18,7 @@ data class EpisodeDownloadSheetState(
     val choices: EpisodeChoices? = null,
     val errorText: UiText? = null,
     val isWholeSeason: Boolean = false,
+    val isSmaller: Boolean = false,
     val volumes: List<DownloadVolume> = emptyList(),
     val storageIndex: Int = 0,
     val isWaitingForWifi: Boolean = false,
@@ -26,8 +27,21 @@ data class EpisodeDownloadSheetState(
     val isLoading: Boolean
         get() = choices == null && errorText == null
 
+    /** The next episodes in the chosen quality. */
+    val next: List<EpisodeDownload>
+        get() = choices?.next.orEmpty().inChosenQuality()
+
+    val season: List<EpisodeDownload>
+        get() = choices?.season.orEmpty().inChosenQuality()
+
+    val canBeSmaller: Boolean
+        get() = choices?.let { it.next + it.season }.orEmpty().any { it.smaller != null }
+
+    private fun List<EpisodeDownload>.inChosenQuality() =
+        if (isSmaller) map { it.asSmaller() } else this
+
     val selected: List<EpisodeDownload>
-        get() = choices?.let { if (isWholeSeason) it.season else it.next }.orEmpty()
+        get() = if (isWholeSeason) season else next
 
     private val freeBytes: Long
         get() = volumes.find { it.index == storageIndex }?.freeBytes ?: 0

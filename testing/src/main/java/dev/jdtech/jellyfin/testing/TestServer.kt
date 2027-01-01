@@ -29,6 +29,7 @@ class TestServer : Closeable {
     val segments = ConcurrentHashMap<UUID, List<MediaSegmentDto>>()
     @Volatile var video = ByteArray(0)
     @Volatile var version = "12.0.0"
+    val conversion = TestConversion()
 
     /** Replaces the answer to every request with a path that contains the key. */
     val overrides = ConcurrentHashMap<String, () -> MockResponse>()
@@ -67,6 +68,9 @@ class TestServer : Closeable {
             ?.let {
                 return it.value()
             }
+        conversion.respond(request)?.let {
+            return it
+        }
         val id = UUID_REGEX.find(path)?.value?.let(::parseUuid)
         val lowercasePath = path.lowercase()
         return when {
@@ -79,8 +83,18 @@ class TestServer : Closeable {
                 val found = segments[id].orEmpty()
                 json(MediaSegmentDtoQueryResult(found, found.size, 0))
             }
+            lowercasePath == "/users/me" -> json(createUserDto())
             lowercasePath.endsWith("/playbackinfo") -> {
-                val sources = items[id]?.mediaSources ?: return notFound()
+                val body = request.body?.utf8().orEmpty()
+                var sources = items[id]?.mediaSources ?: return notFound()
+                if ("\"EnableTranscoding\":true" in body) {
+                    var url = "/videos/$id/master.m3u8?PlaySessionId=new&ApiKey=$TOKEN"
+                    // Like the real server, which draws them into the picture unless told not to
+                    if ("\"SubtitleStreamIndex\":-1" !in body) url += BURNED_IN_SUBTITLE
+                    sources = sources.map {
+                        it.copy(transcodingUrl = url.takeIf { conversion.isAllowed })
+                    }
+                }
                 json(PlaybackInfoResponse(mediaSources = sources, playSessionId = "session"))
             }
             USER_DATA_PATHS.any { it in lowercasePath } ->
@@ -165,6 +179,7 @@ class TestServer : Closeable {
         const val ID = "abcdefabcdefabcdefabcdefabcdefab"
         const val TOKEN = "test-token"
         const val PASSWORD = "correct"
+        private const val BURNED_IN_SUBTITLE = "&SubtitleStreamIndex=2&SubtitleMethod=Encode"
         private const val LAST_MODIFIED = "Thu, 24 Dec 2026 10:00:00 GMT"
         val SUBTITLE = "1\n00:00:01,000 --> 00:00:02,000\nHello\n".toByteArray()
         val IMAGE = byteArrayOf(1, 2, 3)

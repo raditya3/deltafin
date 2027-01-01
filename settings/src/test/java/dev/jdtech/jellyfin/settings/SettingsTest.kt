@@ -8,6 +8,7 @@ import dev.jdtech.jellyfin.settings.presentation.enums.DeviceType
 import dev.jdtech.jellyfin.settings.presentation.models.Preference
 import dev.jdtech.jellyfin.settings.presentation.models.PreferenceCategory
 import dev.jdtech.jellyfin.settings.presentation.models.PreferenceIntInput
+import dev.jdtech.jellyfin.settings.presentation.models.PreferenceSelect
 import dev.jdtech.jellyfin.settings.presentation.models.PreferenceSwitch
 import dev.jdtech.jellyfin.settings.presentation.settings.SettingsAction
 import dev.jdtech.jellyfin.settings.presentation.settings.SettingsViewModel
@@ -105,6 +106,17 @@ class SettingsTest {
             }
         viewModel.onAction(SettingsAction.OnUpdate(level.copy(value = 500)))
         assertEquals(level.range!!.last, preferences.getValue(level.backendPreference))
+    }
+
+    @Test
+    fun `changes the quality of downloads`() {
+        val quality =
+            open(R.string.title_download).find<PreferenceSelect>(R.string.download_quality)
+        assertEquals("ORIGINAL", quality.value)
+
+        viewModel.onAction(SettingsAction.OnUpdate(quality.copy(value = "SMALL")))
+
+        assertEquals("SMALL", preferences.getValue(preferences.downloadQuality))
     }
 
     @Test

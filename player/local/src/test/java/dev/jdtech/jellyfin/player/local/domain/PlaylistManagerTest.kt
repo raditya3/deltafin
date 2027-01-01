@@ -1,14 +1,21 @@
 package dev.jdtech.jellyfin.player.local.domain
 
+import androidx.core.net.toUri
+import dev.jdtech.jellyfin.models.DownloadQuality
 import dev.jdtech.jellyfin.models.FindroidEpisode
 import dev.jdtech.jellyfin.models.FindroidSource
 import dev.jdtech.jellyfin.models.FindroidSourceType
+import dev.jdtech.jellyfin.models.Piece
+import dev.jdtech.jellyfin.models.PieceList
+import dev.jdtech.jellyfin.models.piecesFileOf
+import dev.jdtech.jellyfin.player.local.data.PiecesDataSource
 import dev.jdtech.jellyfin.repository.JellyfinRepository
 import dev.jdtech.jellyfin.repository.JellyfinRepositoryOfflineImpl
 import dev.jdtech.jellyfin.repository.LocalFallback
 import dev.jdtech.jellyfin.testing.TestEnvironment
 import dev.jdtech.jellyfin.testing.TestItems
 import dev.jdtech.jellyfin.testing.unused
+import java.io.File
 import java.util.UUID
 import kotlinx.coroutines.runBlocking
 import org.jellyfin.sdk.model.api.BaseItemKind
@@ -19,6 +26,7 @@ import org.junit.Assert.assertTrue
 import org.junit.Before
 import org.junit.Rule
 import org.junit.Test
+import org.junit.rules.TemporaryFolder
 import org.junit.runner.RunWith
 import org.robolectric.RobolectricTestRunner
 
@@ -26,6 +34,7 @@ import org.robolectric.RobolectricTestRunner
 @RunWith(RobolectricTestRunner::class)
 class PlaylistManagerTest {
     @get:Rule val environment = TestEnvironment()
+    @get:Rule val folder = TemporaryFolder()
 
     private val remote = TestItems.source(id = "remote", path = "http://server/video")
     private val local =
@@ -114,6 +123,54 @@ class PlaylistManagerTest {
 
         assertTrue(item.isPartialDownload)
         assertEquals(1000, item.remoteSize)
+    }
+
+    /** @param seconds What is on the device of a video of one hour. */
+    private fun smaller(seconds: Long, isComplete: Boolean = false): FindroidSource {
+        val path = File(folder.root, "video.download").path
+        val piece = Piece(1000, startTime = 0, endTime = seconds * PieceList.CLOCK_RATE)
+        PieceList("1", "session", null, 3_600_000_000, 6_000_000, listOf(piece))
+            .write(piecesFileOf(path))
+        return partial.copy(
+            path = if (isComplete) path.removeSuffix(".download") else path,
+            quality = DownloadQuality.MEDIUM,
+        )
+    }
+
+    @Test
+    fun `plays a smaller download in pieces`() = runBlocking {
+        sources = listOf(remote, smaller(3600, isComplete = true))
+
+        val item = playMovie()
+
+        assertEquals("partial", item.mediaSourceId)
+        assertTrue(PiecesDataSource.isPieces(item.mediaSourceUri.toUri()))
+        assertEquals("Can't be combined with the original", 0, item.remoteSize)
+    }
+
+    @Test
+    fun `plays a smaller download before it is complete if there is enough of it`() = runBlocking {
+        sources = listOf(remote, smaller(seconds = 306))
+        assertEquals("partial", playMovie().mediaSourceId)
+
+        sources = listOf(remote, smaller(seconds = 300))
+        assertEquals("5 minutes from the last position", "remote", playMovie().mediaSourceId)
+
+        sources = listOf(smaller(seconds = 12))
+        assertEquals("There is nothing else", "partial", playMovie().mediaSourceId)
+    }
+
+    @Test
+    fun `continues from the server after the last piece`() = runBlocking {
+        sources = listOf(remote, smaller(seconds = 600))
+        val item = playMovie()
+
+        val alternative = playlist.getAlternative(item, positionMillis = 600_000)!!
+        assertEquals("remote", alternative.mediaSourceId)
+        assertEquals(600_000, alternative.playbackPosition)
+
+        sources = listOf(smaller(seconds = 600))
+        assertNull(playlist.getAlternative(item, positionMillis = 600_000))
     }
 
     @Test

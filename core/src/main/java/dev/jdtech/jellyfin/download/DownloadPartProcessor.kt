@@ -5,13 +5,18 @@ import dev.jdtech.jellyfin.database.ServerDatabaseDao
 import dev.jdtech.jellyfin.images.downloadedImageUrl
 import dev.jdtech.jellyfin.models.DownloadDto
 import dev.jdtech.jellyfin.models.DownloadError
+import dev.jdtech.jellyfin.models.DownloadQuality
+import dev.jdtech.jellyfin.models.DownloadState
 import dev.jdtech.jellyfin.models.DownloadType
 import dev.jdtech.jellyfin.models.FindroidEpisode
 import dev.jdtech.jellyfin.models.FindroidItem
+import dev.jdtech.jellyfin.models.FindroidMediaStream
 import dev.jdtech.jellyfin.models.FindroidSourceType
 import dev.jdtech.jellyfin.models.FindroidSources
 import dev.jdtech.jellyfin.models.PARTIAL_DOWNLOAD_SUFFIX
+import dev.jdtech.jellyfin.models.PieceList
 import dev.jdtech.jellyfin.models.indexFileOf
+import dev.jdtech.jellyfin.models.piecesFileOf
 import dev.jdtech.jellyfin.models.toFindroidMediaStreamDto
 import dev.jdtech.jellyfin.models.toFindroidSeasonDto
 import dev.jdtech.jellyfin.models.toFindroidSegment
@@ -20,13 +25,22 @@ import dev.jdtech.jellyfin.models.toFindroidShowDto
 import dev.jdtech.jellyfin.models.toFindroidTrickplayInfoDto
 import java.io.File
 import java.io.IOException
+import java.io.InterruptedIOException
+import java.net.SocketTimeoutException
 import java.util.UUID
 import java.util.concurrent.TimeUnit
 import javax.inject.Inject
 import kotlin.math.ceil
+import kotlinx.coroutines.CancellationException
+import kotlinx.coroutines.CoroutineScope
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.SupervisorJob
+import kotlinx.coroutines.launch
 import kotlinx.coroutines.runBlocking
+import okhttp3.HttpUrl.Companion.toHttpUrlOrNull
 import okhttp3.OkHttpClient
 import org.jellyfin.sdk.api.client.exception.InvalidStatusException
+import org.jellyfin.sdk.model.api.MediaStreamType
 import timber.log.Timber
 
 /** Downloads one part of an item, and removes it from the downloads table when it is finished. */
@@ -65,8 +79,20 @@ constructor(
         return when (download.type) {
             DownloadType.METADATA -> downloadMetadata(download, session)
             DownloadType.IMAGES -> downloadImages(download, session)
-            DownloadType.SUBTITLE,
-            DownloadType.VIDEO -> downloadFile(download, session, onProgress)
+            DownloadType.SUBTITLE -> downloadFile(download, session, onProgress)
+            DownloadType.VIDEO -> {
+                val quality = database.getSource(download.sourceId)?.quality
+                if (quality == null || quality == DownloadQuality.ORIGINAL) {
+                    downloadFile(download, session, onProgress)
+                } else {
+                    downloadConverted(download, quality, session, onProgress)
+                }
+            }
+            DownloadType.EMBEDDED_SUBTITLE ->
+                downloadFile(download, session, onProgress, subtitleDownloader) { result ->
+                    val cause = (result as? TransferResult.ConnectionLost)?.cause
+                    if (cause is NoAnswerException) DownloadStep.TryLater else result.toStep()
+                }
             DownloadType.TRICKPLAY -> downloadTrickplay(download, session, onProgress)
         }
     }
@@ -103,10 +129,18 @@ constructor(
         }
 
         val videoPath = download.path!!
+        val quality = database.getSource(download.sourceId)?.quality
+        val isConverted = quality != null && quality != DownloadQuality.ORIGINAL
         val subtitles =
             source.mediaStreams
-                .filter { it.isExternal && !it.path.isNullOrBlank() }
-                .map { mediaStream ->
+                .mapNotNull { stream ->
+                    val type =
+                        if (stream.isExternal) DownloadType.SUBTITLE
+                        else DownloadType.EMBEDDED_SUBTITLE
+                    (if (isConverted) stream.asSubtitleFile() else stream)?.let { it to type }
+                }
+                .filter { (stream, _) -> stream.isExternal && !stream.path.isNullOrBlank() }
+                .map { (mediaStream, type) ->
                     val id = UUID.randomUUID()
                     val path =
                         videoPath.removeSuffix(PARTIAL_DOWNLOAD_SUFFIX) +
@@ -118,7 +152,7 @@ constructor(
                             serverId = download.serverId,
                             userId = download.userId,
                             mediaStreamId = id,
-                            type = DownloadType.SUBTITLE,
+                            type = type,
                             url = relativeUrl(mediaStream.path!!, session.baseUrl),
                             path = path,
                             queuedAt = download.queuedAt,
@@ -131,6 +165,24 @@ constructor(
             subtitles = subtitles,
         )
         return DownloadStep.Done
+    }
+
+    /** A converted video has no subtitles in it, but the server sends them as files as well. */
+    private fun FindroidMediaStream.asSubtitleFile(): FindroidMediaStream? {
+        val address = path?.toHttpUrlOrNull()
+        if (type != MediaStreamType.SUBTITLE || address == null) return null
+        return copy(
+            isExternal = true,
+            // It doesn't need the login
+            path = address.withParameters().toString(),
+            codec =
+                when (address.encodedPath.substringAfterLast('.')) {
+                    "srt" -> "subrip"
+                    "ass",
+                    "ssa" -> "ass"
+                    else -> codec
+                },
+        )
     }
 
     private suspend fun downloadImages(
@@ -183,10 +235,109 @@ constructor(
         }
     }
 
+    private suspend fun downloadConverted(
+        download: DownloadDto,
+        quality: DownloadQuality,
+        session: DownloadSession,
+        onProgress: () -> Unit,
+    ): DownloadStep {
+        val partialFile = File(download.path!!)
+        val file = File(download.path!!.removeSuffix(PARTIAL_DOWNLOAD_SUFFIX))
+        if (!storage.isAvailable(partialFile)) {
+            return if (download.attempts + 1 < MAX_DOWNLOAD_ATTEMPTS) DownloadStep.TryLater
+            else DownloadStep.Failed(DownloadError.STORAGE_UNAVAILABLE)
+        }
+        notifications.showProgress(download, download.downloadedBytes, download.totalBytes)
+
+        val piecesFile = piecesFileOf(partialFile.path)
+        val server = ConversionClient(session, client)
+        // The process could have been killed before or after renaming the file
+        val stored = PieceList.read(piecesFile)?.takeIf { it.isComplete }
+        val completeFile =
+            listOf(file, partialFile).find { stored != null && it.length() == stored.bytes }
+        if (completeFile == null) {
+            val step =
+                try {
+                    val conversion =
+                        server.request(
+                            itemId = download.itemId,
+                            sourceId = download.sourceId,
+                            quality = quality,
+                            language = session.audioLanguage,
+                        ) ?: return DownloadStep.Failed(DownloadError.CONVERSION_FAILED)
+                    val result =
+                        ConversionDownloader(server).download(
+                            conversion = conversion,
+                            videoFile = partialFile,
+                            position = download.validator,
+                            estimatedBytes = quality.maxBytes(conversion.runtimeMicros * 10),
+                        ) { progress ->
+                            if (progress.downloadedBytes > download.downloadedBytes) onProgress()
+                            saveProgress(
+                                download,
+                                TransferPosition(
+                                    downloadedBytes = progress.downloadedBytes,
+                                    totalBytes = progress.totalBytes,
+                                    validator = progress.validator,
+                                ),
+                            )
+                            notifications.showProgress(
+                                download,
+                                progress.downloadedBytes,
+                                progress.totalBytes,
+                            )
+                        }
+                    result.toStep(download)
+                } catch (e: CancellationException) {
+                    // The server would continue for a while otherwise, it is not needed for now
+                    if (isStoppedByUser(download)) endConversion(server, piecesFile)
+                    throw e
+                }
+            if (step != DownloadStep.Done) return step
+        }
+        if (completeFile != file) rename(partialFile, file)
+
+        database.finishFileDownload(download, file.path)
+        endConversion(server, piecesFile)
+        notifications.cancelProgress()
+        notifications.showFinished(download)
+        return DownloadStep.Done
+    }
+
+    private fun ConversionResult.toStep(download: DownloadDto): DownloadStep =
+        when (this) {
+            is ConversionResult.Completed -> DownloadStep.Done
+            is ConversionResult.Unusable -> DownloadStep.Failed(DownloadError.CONVERSION_FAILED)
+            is ConversionResult.Interrupted -> {
+                val step = result.toStep()
+                val isAllowed = (result as? TransferResult.Rejected)?.code !in listOf(401, 403)
+                when {
+                    step != DownloadStep.TryLater && result !is TransferResult.Rejected -> step
+                    !isAllowed -> step
+                    // The server can forget a conversion, so the piece is not gone forever
+                    download.attempts + 1 < MAX_DOWNLOAD_ATTEMPTS -> DownloadStep.TryLater
+                    else -> DownloadStep.Failed(DownloadError.CONVERSION_FAILED)
+                }
+            }
+        }
+
+    /** Blocks on purpose, the download is being cancelled. */
+    private fun isStoppedByUser(download: DownloadDto): Boolean = runBlocking {
+        database.getDownload(download.id)?.let { it.state == DownloadState.PAUSED } ?: true
+    }
+
+    /** Nobody has to wait for this, and it doesn't matter if it fails. */
+    private fun endConversion(server: ConversionClient, piecesFile: File) {
+        val sessionId = PieceList.read(piecesFile)?.sessionId ?: return
+        backgroundScope.launch { server.end(sessionId) }
+    }
+
     private suspend fun downloadFile(
         download: DownloadDto,
         session: DownloadSession,
         onProgress: () -> Unit,
+        downloader: ResumableFileDownloader = this.downloader,
+        toStep: (TransferResult) -> DownloadStep = TransferResult::toStep,
     ): DownloadStep {
         val partialFile = File(download.path!!)
         val file = File(download.path!!.removeSuffix(PARTIAL_DOWNLOAD_SUFFIX))
@@ -255,7 +406,7 @@ constructor(
                         )
                     }
                 }
-            if (result != TransferResult.Completed) return result.toStep()
+            if (result != TransferResult.Completed) return toStep(result)
             rename(partialFile, file)
         }
 
@@ -333,11 +484,41 @@ constructor(
     }
 
     private companion object {
+        val backgroundScope = CoroutineScope(SupervisorJob() + Dispatchers.IO)
+
         val client by lazy {
             OkHttpClient.Builder()
                 .connectTimeout(30, TimeUnit.SECONDS)
                 .readTimeout(60, TimeUnit.SECONDS)
                 .build()
         }
+
+        /**
+         * The server continues when nobody waits any longer, so the next try finds more of its
+         * work.
+         */
+        val subtitleDownloader by lazy {
+            ResumableFileDownloader(
+                client
+                    .newBuilder()
+                    .readTimeout(3, TimeUnit.MINUTES)
+                    // Is only called when there is a connection
+                    .addNetworkInterceptor { chain ->
+                        try {
+                            chain.proceed(chain.request())
+                        } catch (e: SocketTimeoutException) {
+                            throw NoAnswerException(e)
+                        }
+                    }
+                    .build(),
+            )
+        }
+    }
+}
+
+/** The server was reached, but it needs more time. This type is not repeated by OkHttp. */
+private class NoAnswerException(cause: IOException) : InterruptedIOException() {
+    init {
+        initCause(cause)
     }
 }

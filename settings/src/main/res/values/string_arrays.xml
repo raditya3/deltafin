@@ -1,5 +1,17 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources>
+    <string-array name="download_quality">
+        <item>@string/download_quality_original</item>
+        <item>@string/download_quality_high_size</item>
+        <item>@string/download_quality_medium_size</item>
+        <item>@string/download_quality_small_size</item>
+    </string-array>
+    <string-array name="download_quality_values">
+        <item>ORIGINAL</item>
+        <item>HIGH</item>
+        <item>MEDIUM</item>
+        <item>SMALL</item>
+    </string-array>
     <string-array name="theme">
         <item>@string/theme_system</item>
         <item>@string/theme_light</item>

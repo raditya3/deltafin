@@ -23,9 +23,14 @@ object ServerItems {
         size: Long = 1000,
         hasSubtitle: Boolean = false,
         hasTrickplay: Boolean = false,
+        runtimeSeconds: Long? = null,
     ) =
         item(id, BaseItemKind.MOVIE, "Test movie")
             .withVideo(sourceId, size, hasSubtitle, hasTrickplay)
+            .let { movie ->
+                val ticks = runtimeSeconds?.let { it * 10_000_000 }
+                movie.copy(mediaSources = movie.mediaSources?.map { it.copy(runTimeTicks = ticks) })
+            }
 
     fun episode(
         id: UUID = TestItems.EPISODE_ID,

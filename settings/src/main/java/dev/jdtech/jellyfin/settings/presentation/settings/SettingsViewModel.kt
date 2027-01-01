@@ -588,6 +588,14 @@ class SettingsViewModel @Inject constructor(private val appPreferences: AppPrefe
                                     PreferenceGroup(
                                         preferences =
                                             listOf(
+                                                PreferenceSelect(
+                                                    nameStringResource = R.string.download_quality,
+                                                    supportedDeviceTypes = listOf(DeviceType.PHONE),
+                                                    backendPreference =
+                                                        appPreferences.downloadQuality,
+                                                    options = R.array.download_quality,
+                                                    optionValues = R.array.download_quality_values,
+                                                ),
                                                 PreferenceSwitch(
                                                     nameStringResource =
                                                         R.string.download_mobile_data,

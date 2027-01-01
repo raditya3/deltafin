@@ -1,5 +1,7 @@
 package dev.jdtech.jellyfin.utils
 
+import dev.jdtech.jellyfin.download.DownloadPlan
+import dev.jdtech.jellyfin.models.DownloadQuality
 import dev.jdtech.jellyfin.models.FindroidItem
 import dev.jdtech.jellyfin.models.FindroidSource
 import dev.jdtech.jellyfin.models.UiText
@@ -20,6 +22,14 @@ interface Downloader {
      */
     suspend fun downloadItems(requests: List<DownloadRequest>, storageIndex: Int = 0): UiText?
 
+    /**
+     * Starts over with another quality or version, on the same storage.
+     *
+     * @param sourceId of the current download, which is removed
+     * @return The reason why that isn't possible
+     */
+    suspend fun replaceDownload(sourceId: String, request: DownloadRequest): UiText?
+
     /** Stays paused until [resumeDownload] is called, also when the app is restarted. */
     suspend fun pauseDownload(sourceId: String)
 
@@ -35,7 +45,18 @@ interface Downloader {
     fun observeDownload(sourceId: String): Flow<DownloadProgress>
 }
 
-data class DownloadRequest(val item: FindroidItem, val sourceId: String)
+/** @property bytes How much storage is needed, 0 when unknown. */
+data class DownloadRequest(
+    val item: FindroidItem,
+    val sourceId: String,
+    val quality: DownloadQuality = DownloadQuality.ORIGINAL,
+    val bytes: Long = item.sources.find { it.id == sourceId }?.size ?: 0,
+) {
+    constructor(
+        item: FindroidItem,
+        plan: DownloadPlan,
+    ) : this(item, plan.sourceId, plan.quality, plan.bytes)
+}
 
 /**
  * @property status One of the statuses of [android.app.DownloadManager], 0 when there is no
@@ -43,6 +64,9 @@ data class DownloadRequest(val item: FindroidItem, val sourceId: String)
  * @property progress Between 0 and 1
  * @property waitText What the download is waiting for, null when it is running or paused by the
  *   user
+ * @property quality Of the download, null when there is none
+ * @property downloadedBytes On this device
+ * @property totalBytes 0 when unknown, and an estimate if [quality] isn't the original
  * @property canStartNow The battery is too low, see [Downloader.startNow]
  */
 data class DownloadProgress(
@@ -53,4 +77,7 @@ data class DownloadProgress(
     val canStartNow: Boolean = false,
     val canPause: Boolean = false,
     val canResume: Boolean = false,
+    val quality: DownloadQuality? = null,
+    val downloadedBytes: Long = 0,
+    val totalBytes: Long = 0,
 )

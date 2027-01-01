@@ -108,6 +108,7 @@ constructor(
         get() =
             type == DownloadType.IMAGES ||
                 type == DownloadType.SUBTITLE ||
+                type == DownloadType.EMBEDDED_SUBTITLE ||
                 type == DownloadType.TRICKPLAY
 
     private suspend fun drop(download: DownloadDto) {

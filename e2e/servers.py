@@ -9,6 +9,9 @@ Change the behaviour while it runs, and combine as needed:
     curl "localhost:18096/e2e?watched=8"          the first 8 of the 12 episodes are watched
     curl "localhost:18096/e2e?offline=1"          every connection is dropped, 0 ends it
     curl "localhost:18096/e2e?quickconnect=0"     Seerr asks for a password
+    curl "localhost:18096/e2e?convert=0"          videos can't be made smaller
+    curl "localhost:18096/e2e?broken=1"           every piece of a smaller video is an error
+    curl "localhost:18096/e2e?subtitles=60"       subtitles of a smaller video take 60 seconds
     curl "localhost:18096/e2e?expired=1"          the session of Seerr has expired
     curl "localhost:18096/e2e?quota=1"            Seerr refuses new requests
     curl "localhost:18096/e2e?stop=1"             ends both servers
@@ -26,17 +29,20 @@ from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 from pathlib import Path
 from urllib.parse import parse_qs, urlsplit
 
+import pieces
+
 CACHE = Path(__file__).parent / ".cache"
 SERVER_ID = "abcdef" * 5 + "ab"
 TEXT = "application/json"
-settings = dict(rate=768, delay=0, watched=0, offline=0, quickconnect=1, expired=0, quota=0)
+settings = dict(rate=768, delay=0, watched=0, offline=0, convert=1, broken=0, subtitles=0, quickconnect=1,
+                expired=0, quota=0)
 
 
 def uuid(digit):
     return "-".join(digit * n for n in (8, 4, 4, 4, 12))
 
 
-USER, MOVIE, SECOND_MOVIE, SHOW, SEASON = (uuid(d) for d in "31256")
+USER, MOVIE, SECOND_MOVIE, LONG_MOVIE, SHOW, SEASON = (uuid(d) for d in "312456")
 
 # A real video is needed to play something, see make_video in device.sh. Otherwise the videos are
 # random bytes, which is enough for downloads.
@@ -77,19 +83,19 @@ def item(item_id, name, kind, **extra):
                 BackdropImageTags=["y"], UserData=user_data(item_id)) | extra
 
 
-def playable(item_id, name, kind, **extra):
+def playable(item_id, name, kind, seconds=20, size=None, embedded=False, **extra):
     source_id = item_id.replace("-", "")
-    subtitle = stream(1, "Subtitle", Codec="srt", IsExternal=True, IsTextSubtitleStream=True,
+    subtitle = stream(1, "Subtitle", Codec="srt", IsExternal=not embedded, IsTextSubtitleStream=True,
                       SupportsExternalStream=True, Title="English", Language="eng",
                       DeliveryUrl=f"/Videos/{item_id}/{source_id}/Subtitles/1/0/Stream.srt")
     flags = dict.fromkeys(("IsRemote", "ReadAtNativeFramerate", "IgnoreDts", "IgnoreIndex", "GenPtsInput",
                            "SupportsTranscoding", "IsInfiniteStream", "RequiresOpening", "RequiresClosing",
                            "RequiresLooping"), False)
-    source = flags | dict(Id=source_id, Name=name, Protocol="File", Type="Default", Size=len(VIDEO),
-                          Container="mp4", SupportsDirectStream=True, SupportsDirectPlay=True,
+    source = flags | dict(Id=source_id, Name=name, Protocol="File", Type="Default", Size=size or len(VIDEO),
+                          RunTimeTicks=seconds * 10**7, ETag="e2e",                          Container="mp4", SupportsDirectStream=True, SupportsDirectPlay=True,
                           SupportsProbing=True, TranscodingSubProtocol="http", HasSegments=True,
                           MediaStreams=[stream(0, "Video", Height=1080, Width=1920), subtitle])
-    return item(item_id, name, kind, MediaType="Video", CanDownload=True, RunTimeTicks=200_000_000,
+    return item(item_id, name, kind, MediaType="Video", CanDownload=True, RunTimeTicks=seconds * 10**7,
                 MediaSources=[source], **extra)
 
 
@@ -105,7 +111,9 @@ def episode(season, number, name):
                     SeasonName=f"Season {season}")
 
 
-MOVIES = [playable(MOVIE, "Test Movie", "Movie"), playable(SECOND_MOVIE, "Second Movie", "Movie")]
+MOVIES = [playable(MOVIE, "Test Movie", "Movie"), playable(SECOND_MOVIE, "Second Movie", "Movie"),
+          # Only its smaller version is real, the original has the same few seconds as the others
+          playable(LONG_MOVIE, "Long Movie", "Movie", seconds=1802, size=3_600_000_000, embedded=True)]
 EPISODES = [episode(1, 1, "Pilot"), episode(1, 2, "Second Episode")]
 EPISODES += [episode(1, number, f"Episode {number}") for number in range(3, 9)]
 EPISODES += [episode(2, number, f"Episode {number}") for number in range(1, 5)]
@@ -177,13 +185,26 @@ class Jellyfin(Handler):
                         HasConfiguredEasyPassword=False)
             return self.answer(dict(User=user, AccessToken="test-token", ServerId=SERVER_ID))
         if path.endswith("/playbackinfo") and found:
-            return self.answer(dict(MediaSources=found["MediaSources"], PlaySessionId="session"))
+            sources = found["MediaSources"]
+            if '"EnableTranscoding":true' in body and settings["convert"]:
+                address = f"/videos/{found['Id']}/master.m3u8?PlaySessionId=new&ApiKey=test-token"
+                # Like the real server, which draws them into the picture unless told not to
+                if '"SubtitleStreamIndex":-1' not in body:
+                    address += "&SubtitleStreamIndex=2&SubtitleMethod=Encode"
+                sources = [source | dict(TranscodingUrl=address) for source in sources]
+            return self.answer(dict(MediaSources=sources, PlaySessionId="session"))
+        if path.endswith("/users/me"):
+            return self.answer(dict(Name="test", Id=USER, ServerId=SERVER_ID, HasPassword=True,
+                                    HasConfiguredPassword=True, HasConfiguredEasyPassword=False))
+        if path.endswith((".m3u8", ".ts")):
+            return self.convert(path, found["RunTimeTicks"] // 10**7)
         if "/images/" in path:
             return self.answer(image(path, query), kind="image/png",
                                headers=[("Cache-Control", "public, max-age=31536000, immutable")])
         if "/trickplay/" in path:
             return self.answer(b"", 404)
         if path.endswith(".srt"):
+            time.sleep(settings["subtitles"])
             return self.answer(b"1\n00:00:01,000 --> 00:00:04,000\nHello\n", kind="text/plain")
         if path.endswith("/stream"):
             return self.video()
@@ -208,27 +229,43 @@ class Jellyfin(Handler):
     def items(self, items):
         self.answer(dict(Items=items, TotalRecordCount=len(items), StartIndex=0))
 
-    def video(self):
+    def convert(self, path, seconds):
+        """A smaller version of a video. Like the real server, every address in it contains the login."""
+        if "test-token" not in (self.headers.get("Authorization") or ""):
+            return self.answer(b"", 401)
+        query = urlsplit(self.path).query + "&ApiKey=test-token"
+        if path.endswith("/master.m3u8"):
+            return self.answer(f"#EXTM3U\n#EXT-X-STREAM-INF:BANDWIDTH=2000000\nmain.m3u8?{query}\n".encode())
+        if path.endswith("/main.m3u8"):
+            first = f"hls1/main/0.ts?{query}&runtimeTicks=0&actualSegmentLengthTicks=60000000"
+            return self.answer(f"#EXTM3U\n#EXT-X-TARGETDURATION:6\n#EXTINF:6.000000, nodesc\n{first}\n".encode())
+        number = int(path.rsplit("/")[-1].removesuffix(".ts"))
+        missing = seconds - number * pieces.SECONDS
+        if settings["broken"] or missing <= 0:
+            return self.answer(b"", 500)
+        return self.video(pieces.piece(number, min(missing, pieces.SECONDS)), "video/mp2t")
+
+    def video(self, content=VIDEO, kind="video/mp4"):
         requested = re.match(r"bytes=(\d+)-", self.headers.get("Range") or "")
         start = position = int(requested.group(1)) if requested else 0
         self.send_response(206 if requested else 200)
-        self.send_header("Content-Type", "video/mp4")
+        self.send_header("Content-Type", kind)
         # The same date for every request, otherwise a download starts over
         self.send_header("Last-Modified", "Thu, 24 Dec 2026 10:00:00 GMT")
         self.send_header("Accept-Ranges", "bytes")
-        self.send_header("Content-Length", str(len(VIDEO) - start))
+        self.send_header("Content-Length", str(len(content) - start))
         if requested:
-            self.send_header("Content-Range", f"bytes {start}-{len(VIDEO) - 1}/{len(VIDEO)}")
+            self.send_header("Content-Range", f"bytes {start}-{len(content) - 1}/{len(content)}")
         self.end_headers()
         try:
-            while position < len(VIDEO) and not settings["offline"]:
-                part = VIDEO[position:position + max(1, settings["rate"] * 1024 // 10)]
+            while position < len(content) and not settings["offline"]:
+                part = content[position:position + max(1, settings["rate"] * 1024 // 10)]
                 self.wfile.write(part)
                 position += len(part)
                 time.sleep(0.1)
         except OSError:
             pass
-        print("-- video sent", start, "to", position, "of", len(VIDEO), flush=True)
+        print("-- video sent", start, "to", position, "of", len(content), flush=True)
         self.close_connection = True
 
 

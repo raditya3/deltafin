@@ -99,8 +99,10 @@ class DownloadTestStack(environment: TestEnvironment, processor: DownloadPartPro
             notifications,
         )
 
+    val planner = DownloadPlanner(preferences, environment.createApi())
+
     fun createEpisodeDownloads(repository: JellyfinRepository) =
-        EpisodeDownloads(repository, database, downloader, storage, conditions, network)
+        EpisodeDownloads(repository, database, downloader, storage, conditions, network, planner)
 
     val files: List<File>
         get() =

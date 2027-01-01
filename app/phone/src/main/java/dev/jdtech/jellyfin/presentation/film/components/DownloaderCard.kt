@@ -4,6 +4,8 @@ import android.app.DownloadManager
 import androidx.compose.animation.core.animateFloatAsState
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.FlowRow
+import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxWidth
@@ -29,6 +31,8 @@ import androidx.compose.ui.tooling.preview.Preview
 import androidx.compose.ui.unit.dp
 import dev.jdtech.jellyfin.core.R as CoreR
 import dev.jdtech.jellyfin.core.presentation.downloader.DownloaderState
+import dev.jdtech.jellyfin.download.DownloadPlan
+import dev.jdtech.jellyfin.models.DownloadQuality
 import dev.jdtech.jellyfin.models.UiText
 import dev.jdtech.jellyfin.presentation.theme.FindroidTheme
 import dev.jdtech.jellyfin.presentation.theme.spacings
@@ -42,6 +46,7 @@ fun DownloaderCard(
     onStartNowClick: () -> Unit,
     onPauseClick: () -> Unit,
     onResumeClick: () -> Unit,
+    onSwitchQualityClick: () -> Unit = {},
 ) {
     val animatedProgress by
         animateFloatAsState(
@@ -118,6 +123,13 @@ fun DownloaderCard(
                     }
                 }
                 Spacer(Modifier.height(MaterialTheme.spacings.small))
+                state.plan?.let { plan ->
+                    Text(
+                        text = describe(plan, state.remainingMillis),
+                        color = MaterialTheme.colorScheme.onSurfaceVariant,
+                        style = MaterialTheme.typography.bodyMedium,
+                    )
+                }
                 if (state.errorText != null) {
                     Text(
                         text = state.errorText!!.asString(),
@@ -132,10 +144,13 @@ fun DownloaderCard(
                         style = MaterialTheme.typography.bodyMedium,
                     )
                 }
-                if (state.canStartNow) {
-                    TextButton(onClick = onStartNowClick) {
-                        Text(text = stringResource(CoreR.string.download_start_now))
+                FlowRow {
+                    if (state.canStartNow) {
+                        TextButton(onClick = onStartNowClick) {
+                            Text(text = stringResource(CoreR.string.download_start_now))
+                        }
                     }
+                    SwitchQualityButton(state, onSwitchQualityClick)
                 }
             }
             CompositionLocalProvider(LocalMinimumInteractiveComponentSize provides 0.dp) {
@@ -188,6 +203,25 @@ fun DownloaderCard(
     }
 }
 
+/** Only exists when there is something to choose. */
+@Composable
+internal fun SwitchQualityButton(
+    state: DownloaderState,
+    onClick: () -> Unit,
+    modifier: Modifier = Modifier,
+) {
+    val plan = state.plan ?: return
+    val alternative = state.alternative ?: return
+    // In line with the texts above it
+    TextButton(
+        onClick = onClick,
+        modifier = modifier,
+        contentPadding = PaddingValues(vertical = MaterialTheme.spacings.small),
+    ) {
+        Text(text = describeAlternative(alternative, plan))
+    }
+}
+
 @Composable
 @Preview
 private fun DownloaderCardPendingPreview() {
@@ -208,7 +242,14 @@ private fun DownloaderCardPendingPreview() {
 private fun DownloaderCardDownloadingPreview() {
     FindroidTheme {
         DownloaderCard(
-            state = DownloaderState(status = DownloadManager.STATUS_RUNNING, progress = 0.5f),
+            state =
+                DownloaderState(
+                    status = DownloadManager.STATUS_RUNNING,
+                    progress = 0.05f,
+                    plan = DownloadPlan("source", DownloadQuality.ORIGINAL, 7_200_000_000),
+                    alternative = DownloadPlan("source", DownloadQuality.MEDIUM, 1_800_000_000),
+                    remainingMillis = 100 * 60 * 1000,
+                ),
             onCancelClick = {},
             onRetryClick = {},
             onStartNowClick = {},

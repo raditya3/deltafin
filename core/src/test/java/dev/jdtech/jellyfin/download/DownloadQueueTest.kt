@@ -141,6 +141,23 @@ class DownloadQueueTest {
     }
 
     @Test
+    fun `gets subtitles out of the original after the video`() = runBlocking {
+        add("a", DownloadType.EMBEDDED_SUBTITLE, attempts = 4)
+        add("a", DownloadType.VIDEO)
+        add("a", DownloadType.SUBTITLE)
+        result = {
+            if (it.type == DownloadType.EMBEDDED_SUBTITLE) DownloadStep.TryLater
+            else DownloadStep.Done
+        }
+
+        assertEquals(DownloadQueue.Outcome.FINISHED, queue.process())
+
+        val expected =
+            listOf(DownloadType.SUBTITLE, DownloadType.VIDEO, DownloadType.EMBEDDED_SUBTITLE)
+        assertEquals(expected, processed.map { it.second })
+    }
+
+    @Test
     fun `fails the item when the video fails`() = runBlocking {
         val video = add("a", DownloadType.VIDEO)
         val trickplay = add("a", DownloadType.TRICKPLAY)

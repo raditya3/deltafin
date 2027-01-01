@@ -2,6 +2,7 @@ package dev.jdtech.jellyfin.testing
 
 import dev.jdtech.jellyfin.models.FindroidEpisode
 import dev.jdtech.jellyfin.models.FindroidImages
+import dev.jdtech.jellyfin.models.FindroidMediaStream
 import dev.jdtech.jellyfin.models.FindroidMovie
 import dev.jdtech.jellyfin.models.FindroidSeason
 import dev.jdtech.jellyfin.models.FindroidShow
@@ -23,6 +24,8 @@ object TestItems {
         path: String = "",
         size: Long = 1000,
         partialDownloadSize: Long = 0,
+        runtimeSeconds: Long = 0,
+        mediaStreams: List<FindroidMediaStream> = emptyList(),
     ) =
         FindroidSource(
             id = id,
@@ -30,8 +33,9 @@ object TestItems {
             type = type,
             path = path,
             size = size,
-            mediaStreams = emptyList(),
+            mediaStreams = mediaStreams,
             partialDownloadSize = partialDownloadSize,
+            runtimeTicks = runtimeSeconds * 10_000_000,
         )
 
     fun movie(

@@ -12,6 +12,8 @@ sealed interface EpisodeDownloadAction {
 
     data class SelectWholeSeason(val isWholeSeason: Boolean) : EpisodeDownloadAction
 
+    data class SelectSmaller(val isSmaller: Boolean) : EpisodeDownloadAction
+
     data class SelectStorage(val storageIndex: Int) : EpisodeDownloadAction
 
     data object Download : EpisodeDownloadAction

@@ -5,6 +5,7 @@ import android.database.sqlite.SQLiteDatabase
 import androidx.room3.Room
 import androidx.sqlite.driver.AndroidSQLiteDriver
 import androidx.test.core.app.ApplicationProvider
+import dev.jdtech.jellyfin.models.DownloadQuality
 import dev.jdtech.jellyfin.testing.TestItems
 import java.io.File
 import kotlinx.coroutines.runBlocking
@@ -65,7 +66,10 @@ class DatabaseMigrationTest {
         val dao = database.getServerDatabaseDao()
         assertEquals("My server", dao.getServer("server")!!.name)
         assertEquals("My movie", dao.getMovie(TestItems.MOVIE_ID).name)
-        assertEquals("/video", dao.getSource("source")!!.path)
+        val source = dao.getSource("source")!!
+        assertEquals("/video", source.path)
+        // Smaller downloads didn't exist before
+        assertEquals(DownloadQuality.ORIGINAL, source.quality)
         assertEquals(0, dao.getUnfinishedDownloads().size)
         assertNull(database.getSeerrDao().getAccount(TestItems.MOVIE_ID))
         database.close()
@@ -80,6 +84,12 @@ class DatabaseMigrationTest {
     @Test
     fun `keeps the data of versions without Seerr`() {
         createDatabase(version = 9)
+        assertDataIsKept()
+    }
+
+    @Test
+    fun `keeps the data of versions without smaller downloads`() {
+        createDatabase(version = 10)
         assertDataIsKept()
     }
 

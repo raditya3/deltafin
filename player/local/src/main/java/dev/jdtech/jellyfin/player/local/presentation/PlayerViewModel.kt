@@ -6,6 +6,7 @@ import android.graphics.BitmapFactory
 import android.os.SystemClock
 import android.widget.Toast
 import androidx.annotation.StringRes
+import androidx.core.net.toUri
 import androidx.lifecycle.SavedStateHandle
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
@@ -35,6 +36,8 @@ import dev.jdtech.jellyfin.player.local.R
 import dev.jdtech.jellyfin.player.local.data.LocalFirstDataSource
 import dev.jdtech.jellyfin.player.local.data.LocalFirstErrorPolicy
 import dev.jdtech.jellyfin.player.local.data.NotDownloadedException
+import dev.jdtech.jellyfin.player.local.data.PiecesDataSource
+import dev.jdtech.jellyfin.player.local.data.PiecesMediaSourceFactory
 import dev.jdtech.jellyfin.player.local.domain.PlaylistManager
 import dev.jdtech.jellyfin.repository.JellyfinRepository
 import dev.jdtech.jellyfin.settings.domain.AppPreferences
@@ -141,6 +144,7 @@ constructor(
     private var unavailableStart: Long? = null
     private var stuckState: Pair<Long, Long>? = null
     private var stuckSince = 0L
+    private var isLookingForAlternative = false
 
     init {
         segmentsSkipButton = appPreferences.getValue(appPreferences.playerMediaSegmentsSkipButton)
@@ -187,9 +191,12 @@ constructor(
         player =
             ExoPlayer.Builder(application, renderersFactory)
                 .setMediaSourceFactory(
-                    DefaultMediaSourceFactory(application)
-                        .setDataSourceFactory(dataSourceFactory)
-                        .setLoadErrorHandlingPolicy(LocalFirstErrorPolicy()),
+                    PiecesMediaSourceFactory(
+                        application,
+                        DefaultMediaSourceFactory(application)
+                            .setDataSourceFactory(dataSourceFactory)
+                            .setLoadErrorHandlingPolicy(LocalFirstErrorPolicy()),
+                    ),
                 )
                 .setAudioAttributes(audioAttributes, true)
                 .setTrackSelector(trackSelector)
@@ -546,9 +553,37 @@ constructor(
             return
         }
         // It could still be busy with decoding the first frame
-        if (now - stuckSince < STUCK_MILLIS) return
+        if (now - stuckSince < STUCK_MILLIS || isLookingForAlternative) return
         stuckState = null
 
+        val item = currentItem.value
+        if (item == null || !PiecesDataSource.isPieces(item.mediaSourceUri.toUri())) {
+            return showPartMissing()
+        }
+        // A smaller download can't be continued from the server, but the original can be played
+        val position = player.currentPosition
+        isLookingForAlternative = true
+        viewModelScope.launch {
+            val alternative = playlistManager.getAlternative(item, position)
+            isLookingForAlternative = false
+            // The user could have done something else in the meantime
+            if (player.currentMediaItem?.mediaId != item.itemId.toString()) return@launch
+            if (player.currentPosition != position) return@launch
+            if (alternative == null) showPartMissing() else replaceCurrentItem(alternative)
+        }
+    }
+
+    private fun replaceCurrentItem(item: PlayerItem) {
+        val index = player.currentMediaItemIndex
+        items[index] = item
+        lastSeek = null
+        player.replaceMediaItem(index, item.toMediaItem())
+        automaticSeekTarget = item.playbackPosition
+        player.seekTo(index, item.playbackPosition)
+        player.prepare()
+    }
+
+    private fun showPartMissing() {
         val position = player.currentPosition
         val (seekOrigin, seekTarget) = lastSeek ?: (null to null)
         lastSeek = null

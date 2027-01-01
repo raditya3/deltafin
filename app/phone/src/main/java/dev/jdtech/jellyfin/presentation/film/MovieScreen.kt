@@ -248,6 +248,9 @@ private fun MovieScreenLayout(
                         onDownloadResumeClick = {
                             onDownloaderAction(DownloaderAction.ResumeDownload)
                         },
+                        onSwitchDownloadQualityClick = {
+                            onDownloaderAction(DownloaderAction.SwitchQuality(movie))
+                        },
                         onDownloadDeleteClick = {
                             onDownloaderAction(DownloaderAction.DeleteDownload(movie))
                         },

@@ -1,5 +1,6 @@
 package dev.jdtech.jellyfin.models
 
+import androidx.room3.ColumnInfo
 import androidx.room3.Entity
 import androidx.room3.PrimaryKey
 import java.util.UUID
@@ -12,14 +13,20 @@ data class FindroidSourceDto(
     val type: FindroidSourceType,
     val path: String,
     val downloadId: Long? = null,
+    @ColumnInfo(defaultValue = "ORIGINAL") val quality: DownloadQuality = DownloadQuality.ORIGINAL,
 )
 
-fun FindroidSource.toFindroidSourceDto(itemId: UUID, path: String): FindroidSourceDto {
+fun FindroidSource.toFindroidSourceDto(
+    itemId: UUID,
+    path: String,
+    quality: DownloadQuality = DownloadQuality.ORIGINAL,
+): FindroidSourceDto {
     return FindroidSourceDto(
         id = id,
         itemId = itemId,
         name = name,
         type = FindroidSourceType.LOCAL,
         path = path,
+        quality = quality,
     )
 }

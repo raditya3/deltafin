@@ -5,7 +5,8 @@ Results of the review of the whole app in December 2026.
 ## How the app protects its data
 
 - The login token is only sent in the `Authorization` header. Addresses of videos, images and
-  subtitles don't contain it, and it isn't logged.
+  subtitles don't contain it, and it isn't logged. Jellyfin puts it into the addresses of videos that
+  it makes smaller, so the app removes it before it uses or stores them.
 - Tokens are stored in the private database of the app. Backups only contain the settings, so the
   user has to log in again on a new phone.
 - Only the start screen can be opened by other apps.

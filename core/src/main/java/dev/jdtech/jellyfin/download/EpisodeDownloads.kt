@@ -4,6 +4,7 @@ import androidx.work.NetworkType
 import dev.jdtech.jellyfin.core.R as CoreR
 import dev.jdtech.jellyfin.database.ServerDatabaseDao
 import dev.jdtech.jellyfin.models.DownloadDto
+import dev.jdtech.jellyfin.models.DownloadQuality
 import dev.jdtech.jellyfin.models.DownloadState
 import dev.jdtech.jellyfin.models.DownloadType
 import dev.jdtech.jellyfin.models.FindroidEpisode
@@ -61,10 +62,12 @@ constructor(
     private val storage: DownloadStorage,
     private val conditions: DownloadConditions,
     private val networkMonitor: NetworkMonitor,
+    private val planner: DownloadPlanner,
 ) {
     /** Needs a connection. [seasonId] is null for the whole show. */
     suspend fun loadChoices(showId: UUID, seasonId: UUID?): EpisodeChoices =
         withContext(Dispatchers.IO) {
+            planner.loadPermission()
             if (seasonId != null) {
                 val episodes = loadEpisodes(showId, seasonId)
                 createChoices(
@@ -169,8 +172,26 @@ constructor(
         if (downloads.isNotEmpty() && downloads.none { it.state == DownloadState.FAILED }) {
             return null
         }
-        val downloadedBytes = downloads.find { it.type == DownloadType.VIDEO }?.downloadedBytes ?: 0
-        return EpisodeDownload(this, remote.id, (remote.size - downloadedBytes).coerceAtLeast(0))
+        if (partial != null) {
+            val video = downloads.find { it.type == DownloadType.VIDEO }
+            val totalBytes =
+                when {
+                    partial.quality == DownloadQuality.ORIGINAL -> remote.size
+                    video != null && video.totalBytes > 0 -> video.totalBytes
+                    else -> partial.quality.maxBytes(runtimeTicks)
+                }
+            val missingBytes = totalBytes - (video?.downloadedBytes ?: 0)
+            // Continues in the quality in which it was started
+            return EpisodeDownload(
+                episode = this,
+                sourceId = remote.id,
+                bytes = missingBytes.coerceAtLeast(0),
+                quality = partial.quality,
+            )
+        }
+        val original = planner.plan(this, DownloadQuality.ORIGINAL) ?: return null
+        return EpisodeDownload(this, original)
+            .copy(smaller = planner.findAlternative(this, original))
     }
 
     suspend fun getVolumes(): List<DownloadVolume> =
@@ -210,9 +231,17 @@ constructor(
 
     suspend fun download(episodes: List<EpisodeDownload>, storageIndex: Int): UiText? =
         downloader.downloadItems(
-            episodes.map { DownloadRequest(it.episode, it.sourceId) },
+            episodes.map { DownloadRequest(it.episode, it.sourceId, it.quality, it.bytes) },
             storageIndex,
         )
+
+    /** What the user has chosen last. */
+    var isSmallerPreferred: Boolean
+        get() = planner.preferredQuality != DownloadQuality.ORIGINAL
+        set(value) {
+            planner.preferredQuality =
+                if (value) planner.smallerQuality else DownloadQuality.ORIGINAL
+        }
 
     /** @param parentId of a show or season */
     @OptIn(ExperimentalCoroutinesApi::class)

@@ -25,6 +25,7 @@ val DownloadError.messageRes: Int
             DownloadError.STORAGE_FULL -> CoreR.string.download_error_storage_full
             DownloadError.STORAGE_UNAVAILABLE -> CoreR.string.storage_unavailable
             DownloadError.UNKNOWN -> CoreR.string.downloading_error
+            DownloadError.CONVERSION_FAILED -> CoreR.string.download_error_conversion
         }
 
 /** The system ignores these as long as the user has not allowed notifications. */
