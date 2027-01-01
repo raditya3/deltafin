@@ -9,14 +9,19 @@ import dev.jdtech.jellyfin.seerr.R
 import dev.jdtech.jellyfin.seerr.domain.SeerrAccountType
 import dev.jdtech.jellyfin.seerr.domain.SeerrConnection
 import dev.jdtech.jellyfin.seerr.domain.SeerrDetails
+import dev.jdtech.jellyfin.seerr.domain.SeerrFilter
+import dev.jdtech.jellyfin.seerr.domain.SeerrGenre
 import dev.jdtech.jellyfin.seerr.domain.SeerrList
 import dev.jdtech.jellyfin.seerr.domain.SeerrMedia
 import dev.jdtech.jellyfin.seerr.domain.SeerrMediaType
+import dev.jdtech.jellyfin.seerr.domain.SeerrRecommendation
 import dev.jdtech.jellyfin.seerr.domain.SeerrRepository
 import dev.jdtech.jellyfin.seerr.domain.SeerrSearchPage
 import dev.jdtech.jellyfin.settings.domain.AppPreferences
 import java.io.IOException
+import java.time.LocalDate
 import java.util.UUID
+import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.ExperimentalCoroutinesApi
 import kotlinx.coroutines.async
 import kotlinx.coroutines.awaitAll
@@ -26,6 +31,7 @@ import kotlinx.coroutines.flow.flatMapLatest
 import kotlinx.coroutines.flow.flowOf
 import kotlinx.coroutines.sync.Mutex
 import kotlinx.coroutines.sync.withLock
+import kotlinx.coroutines.withContext
 import kotlinx.serialization.json.JsonPrimitive
 import kotlinx.serialization.json.buildJsonObject
 import kotlinx.serialization.json.put
@@ -42,6 +48,8 @@ class SeerrRepositoryImpl(
     private val httpClient: OkHttpClient,
 ) : SeerrRepository {
     private class Session(val account: SeerrAccount, val client: SeerrClient)
+
+    private val watchedTitles = WatchedTitles(jellyfinApi)
 
     @Volatile private var lastSession: Session? = null
     private val renewMutex = Mutex()
@@ -139,6 +147,63 @@ class SeerrRepositoryImpl(
         }
         return SeerrSearchPage(result.toMedia(), hasMore = result.page < result.totalPages)
     }
+
+    override suspend fun getFiltered(filter: SeerrFilter, page: Int): SeerrSearchPage {
+        val path =
+            when (filter.type) {
+                SeerrMediaType.MOVIE -> "discover/movies"
+                SeerrMediaType.SHOW -> "discover/tv"
+            }
+        val query = filter.toQuery(page, LocalDate.now())
+        val result = send { it.get<PageDto<MediaDto>>(path, *query) }
+        return SeerrSearchPage(result.toMedia(), hasMore = result.page < result.totalPages)
+    }
+
+    override suspend fun getGenres(type: SeerrMediaType): List<SeerrGenre> = send {
+        it.get<List<GenreSliderDto>>("discover/genreslider/${type.key}")
+    }
+        .toGenres()
+
+    override suspend fun getRecommendations(
+        requests: suspend () -> List<SeerrMedia>,
+    ): List<SeerrRecommendation> = coroutineScope {
+        fun List<SeerrSeed>.loadSimilar() = map { it to async { getSimilarOrNull(it) } }
+        // Both need several answers of a server, so neither waits for the other
+        val watched = async { watchedTitles.get(MAX_WATCHED).loadSimilar() }
+        val requested = requests().map { SeerrSeed(it.type, it.id, it.title, isWatched = false) }
+        val known = watched.await()
+        val knownIds = known.map { (seed, _) -> seed.type to seed.id }.toSet()
+        val others =
+            requested
+                .distinctBy { it.type to it.id }
+                .filter { it.type to it.id !in knownIds }
+                .take(MAX_SEEDS - known.size)
+                .loadSimilar()
+        val (seeds, similar) = (known + others).unzip()
+        // Nothing twice, and not what it is based on
+        val shown = seeds.map { it.type to it.id }.toMutableSet()
+        seeds
+            .zip(similar.awaitAll()) { seed, items ->
+                val new = items.orEmpty().filter { shown.add(it.type to it.id) }
+                SeerrRecommendation(seed.title, seed.isWatched, new)
+            }
+            .filter { it.items.isNotEmpty() }
+            .take(MAX_RECOMMENDATIONS)
+    }
+
+    override suspend fun getSimilar(type: SeerrMediaType, id: Int): List<SeerrMedia> = send {
+        it.get<PageDto<MediaDto>>("${type.key}/$id/recommendations", "page" to "1")
+    }
+        .toMedia()
+
+    private suspend fun getSimilarOrNull(seed: SeerrSeed): List<SeerrMedia>? =
+        try {
+            getSimilar(seed.type, seed.id)
+        } catch (e: IOException) {
+            // The others can still be shown
+            Timber.w("Couldn't get what is like %s %d: %s", seed.type.key, seed.id, e.message)
+            null
+        }
 
     override suspend fun getOwnRequests(): List<SeerrMedia> = send { client ->
         val user = client.get<UserDto>("auth/me")
@@ -247,7 +312,10 @@ class SeerrRepositoryImpl(
     private suspend fun logInWithQuickConnect(client: SeerrClient): Boolean =
         try {
             val request = client.post<QuickConnectDto>("auth/jellyfin/quickconnect/initiate")
-            jellyfinApi.authenticationApi.authorizeQuickConnect(request.code)
+            // Reads the answer in the thread of the caller
+            withContext(Dispatchers.IO) {
+                jellyfinApi.authenticationApi.authorizeQuickConnect(request.code)
+            }
             client.post<UserDto>(
                 "auth/jellyfin/quickconnect/authenticate",
                 buildJsonObject { put("secret", request.secret) },
@@ -288,5 +356,10 @@ class SeerrRepositoryImpl(
     private companion object {
         const val JELLYFIN = 2
         const val MAX_REQUESTS = 20
+
+        const val MAX_WATCHED = 4
+        /** More than are shown, because there isn't something similar for every title. */
+        const val MAX_SEEDS = 6
+        const val MAX_RECOMMENDATIONS = 3
     }
 }

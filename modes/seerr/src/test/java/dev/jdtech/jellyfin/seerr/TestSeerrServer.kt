@@ -17,6 +17,9 @@ class TestSeerrServer : Closeable {
     /** Replaces the answer to every request with a path that ends with the key. */
     val overrides = ConcurrentHashMap<String, () -> MockResponse>()
 
+    /** The answers by path, for example "movie/10". */
+    val recommendations = ConcurrentHashMap<String, String>()
+
     @Volatile var session = "s%3Asession1"
     @Volatile var isInitialized = true
     @Volatile var hasQuickConnect = true
@@ -125,6 +128,16 @@ class TestSeerrServer : Closeable {
                     {"id":11,"mediaType":"person","name":"Somebody"}]}
                     """,
                 )
+            path == "discover/genreslider/movie" ->
+                json(
+                    """
+                    [{"id":28,"name":"Action","backdrops":["/a.jpg","/b.jpg"]},
+                    {"id":12,"name":"Adventure","backdrops":["/a.jpg","/b.jpg"]},
+                    {"id":99,"name":"Documentary","backdrops":[]}]
+                    """,
+                )
+            path.endsWith("/recommendations") ->
+                json(recommendations[path.removeSuffix("/recommendations")] ?: EMPTY_PAGE)
             path.startsWith("discover/") ->
                 json(
                     """
@@ -156,6 +169,8 @@ class TestSeerrServer : Closeable {
         }
 
     private companion object {
+        const val EMPTY_PAGE = """{"page":1,"totalPages":1,"results":[]}"""
+
         /** Season 1 is available, 2 is requested, 3 was declined and 4 is unknown. */
         const val SHOW =
             """

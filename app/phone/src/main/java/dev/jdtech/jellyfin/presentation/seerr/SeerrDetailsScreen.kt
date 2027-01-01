@@ -1,28 +1,21 @@
 package dev.jdtech.jellyfin.presentation.seerr
 
-import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
-import androidx.compose.foundation.layout.ColumnScope
-import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
-import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
-import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.rememberScrollState
-import androidx.compose.foundation.selection.toggleable
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.AlertDialog
-import androidx.compose.material3.Button
-import androidx.compose.material3.Checkbox
 import androidx.compose.material3.CircularProgressIndicator
-import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.OutlinedButton
+import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
@@ -33,37 +26,38 @@ import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.draw.clipToBounds
-import androidx.compose.ui.graphics.Brush
-import androidx.compose.ui.graphics.Color
-import androidx.compose.ui.layout.ContentScale
-import androidx.compose.ui.res.painterResource
-import androidx.compose.ui.res.pluralStringResource
 import androidx.compose.ui.res.stringResource
-import androidx.compose.ui.semantics.Role
-import androidx.compose.ui.text.style.TextOverflow
+import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.tooling.preview.Preview
+import androidx.compose.ui.tooling.preview.PreviewLightDark
 import androidx.compose.ui.tooling.preview.PreviewScreenSizes
 import androidx.compose.ui.unit.dp
-import androidx.core.graphics.toColorInt
 import androidx.hilt.lifecycle.viewmodel.compose.hiltViewModel
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
-import coil3.compose.AsyncImage
 import dev.jdtech.jellyfin.core.R as CoreR
+import dev.jdtech.jellyfin.models.UiText
 import dev.jdtech.jellyfin.presentation.film.components.ItemTopBar
 import dev.jdtech.jellyfin.presentation.film.components.OverviewText
+import dev.jdtech.jellyfin.presentation.seerr.components.SeerrButton
 import dev.jdtech.jellyfin.presentation.seerr.components.SeerrError
-import dev.jdtech.jellyfin.presentation.seerr.components.SeerrStatusBadge
+import dev.jdtech.jellyfin.presentation.seerr.components.SeerrFacts
+import dev.jdtech.jellyfin.presentation.seerr.components.SeerrHero
+import dev.jdtech.jellyfin.presentation.seerr.components.SeerrRow
+import dev.jdtech.jellyfin.presentation.seerr.components.SeerrSeasonRow
+import dev.jdtech.jellyfin.presentation.seerr.components.SeerrSeasonSheet
+import dev.jdtech.jellyfin.presentation.seerr.components.StatusBarScrim
+import dev.jdtech.jellyfin.presentation.seerr.components.dummySeerrDetails
 import dev.jdtech.jellyfin.presentation.seerr.components.dummySeerrMedia
-import dev.jdtech.jellyfin.presentation.setup.components.LoadingButton
+import dev.jdtech.jellyfin.presentation.seerr.components.requestSeasonsText
 import dev.jdtech.jellyfin.presentation.theme.FindroidTheme
 import dev.jdtech.jellyfin.presentation.theme.spacings
 import dev.jdtech.jellyfin.presentation.utils.parallaxLayoutModifier
 import dev.jdtech.jellyfin.presentation.utils.rememberSafePadding
 import dev.jdtech.jellyfin.seerr.R as SeerrR
 import dev.jdtech.jellyfin.seerr.domain.SeerrDetails
+import dev.jdtech.jellyfin.seerr.domain.SeerrMedia
 import dev.jdtech.jellyfin.seerr.domain.SeerrMediaType
 import dev.jdtech.jellyfin.seerr.domain.SeerrSeason
-import dev.jdtech.jellyfin.seerr.domain.SeerrStatus
 import dev.jdtech.jellyfin.seerr.presentation.details.SeerrDetailsAction
 import dev.jdtech.jellyfin.seerr.presentation.details.SeerrDetailsState
 import dev.jdtech.jellyfin.seerr.presentation.details.SeerrDetailsViewModel
@@ -76,6 +70,7 @@ fun SeerrDetailsScreen(
     navigateBack: () -> Unit,
     navigateHome: () -> Unit,
     navigateToLibrary: (jellyfinId: UUID) -> Unit,
+    onMediaClick: (SeerrMedia) -> Unit,
     viewModel: SeerrDetailsViewModel = hiltViewModel(),
 ) {
     val state by viewModel.state.collectAsStateWithLifecycle()
@@ -89,6 +84,7 @@ fun SeerrDetailsScreen(
                 is SeerrDetailsAction.OnBackClick -> navigateBack()
                 is SeerrDetailsAction.OnHomeClick -> navigateHome()
                 is SeerrDetailsAction.OnOpenClick -> navigateToLibrary(action.jellyfinId)
+                is SeerrDetailsAction.OnSimilarClick -> onMediaClick(action.media)
                 else -> Unit
             }
             viewModel.onAction(action)
@@ -102,8 +98,6 @@ private fun SeerrDetailsScreenLayout(
     onAction: (SeerrDetailsAction) -> Unit,
 ) {
     val safePadding = rememberSafePadding()
-    val paddingStart = safePadding.start + MaterialTheme.spacings.default
-    val paddingEnd = safePadding.end + MaterialTheme.spacings.default
     val scrollState = rememberScrollState()
 
     Box(modifier = Modifier.fillMaxSize()) {
@@ -111,38 +105,52 @@ private fun SeerrDetailsScreenLayout(
         val error = state.error
         if (details != null) {
             Column(modifier = Modifier.fillMaxWidth().verticalScroll(scrollState)) {
-                Box(modifier = Modifier.height(288.dp).clipToBounds()) {
-                    Backdrop(
-                        url = details.media.backdropUrl,
-                        modifier = Modifier.parallaxLayoutModifier(scrollState, rate = 2),
-                    )
-                    Text(
-                        text = details.media.title,
-                        modifier =
-                            Modifier.align(Alignment.BottomStart)
-                                .padding(start = paddingStart, end = paddingEnd),
-                        overflow = TextOverflow.Ellipsis,
-                        maxLines = 3,
-                        style = MaterialTheme.typography.headlineMedium,
-                    )
-                }
-                Column(
-                    modifier =
-                        Modifier.padding(
-                            start = paddingStart,
-                            top = MaterialTheme.spacings.small,
-                            end = paddingEnd,
-                            bottom = safePadding.bottom + MaterialTheme.spacings.default,
-                        ),
-                    verticalArrangement = Arrangement.spacedBy(MaterialTheme.spacings.medium),
+                SeerrHero(
+                    media = details.media,
+                    safePadding = safePadding,
+                    artworkModifier = Modifier.parallaxLayoutModifier(scrollState, rate = 2),
                 ) {
-                    Facts(details)
+                    SeerrFacts(media = details.media, runtimeMinutes = details.runtimeMinutes)
+                    if (details.genres.isNotEmpty()) {
+                        Text(
+                            text = details.genres.joinToString(),
+                            style = MaterialTheme.typography.bodyMedium,
+                        )
+                    }
                     error?.let {
                         Text(text = it.asString(), color = MaterialTheme.colorScheme.error)
                     }
                     Actions(details, state.isSending, onAction)
-                    OverviewText(text = details.media.overview, maxCollapsedLines = 3)
                 }
+                Column(
+                    modifier =
+                        Modifier.padding(
+                                start = safePadding.start + MaterialTheme.spacings.default,
+                                top = MaterialTheme.spacings.small,
+                                end = safePadding.end + MaterialTheme.spacings.default,
+                                bottom = MaterialTheme.spacings.default,
+                            )
+                            .widthIn(max = 720.dp),
+                    verticalArrangement = Arrangement.spacedBy(MaterialTheme.spacings.default),
+                ) {
+                    OverviewText(text = details.media.overview, maxCollapsedLines = 4)
+                    if (details.seasons.isNotEmpty()) Seasons(details.seasons)
+                }
+                if (state.similar.isNotEmpty()) {
+                    SeerrRow(
+                        title = stringResource(SeerrR.string.seerr_section_similar),
+                        items = state.similar,
+                        padding =
+                            PaddingValues(
+                                start = safePadding.start + MaterialTheme.spacings.default,
+                                end = safePadding.end + MaterialTheme.spacings.default,
+                            ),
+                        onMediaClick = { onAction(SeerrDetailsAction.OnSimilarClick(it)) },
+                    )
+                }
+                Spacer(
+                    modifier = Modifier.height(safePadding.bottom + MaterialTheme.spacings.default),
+                )
             }
         } else if (error != null) {
             SeerrError(
@@ -154,6 +162,7 @@ private fun SeerrDetailsScreenLayout(
             CircularProgressIndicator(modifier = Modifier.align(Alignment.Center))
         }
 
+        StatusBarScrim(safePadding)
         ItemTopBar(
             hasBackButton = true,
             hasHomeButton = true,
@@ -164,96 +173,34 @@ private fun SeerrDetailsScreenLayout(
 }
 
 @Composable
-private fun Backdrop(url: String?, modifier: Modifier = Modifier) {
-    val backgroundColor = MaterialTheme.colorScheme.background
-
-    AsyncImage(
-        model = url,
-        contentDescription = null,
-        modifier = Modifier.fillMaxSize().then(modifier),
-        contentScale = ContentScale.Crop,
-    )
-    Canvas(modifier = Modifier.fillMaxSize()) {
-        drawRect(Color.Black.copy(alpha = 0.1f))
-        drawRect(brush = Brush.verticalGradient(listOf(Color.Transparent, backgroundColor)))
-    }
-}
-
-@Composable
-private fun Facts(details: SeerrDetails) {
-    val media = details.media
-    Column(verticalArrangement = Arrangement.spacedBy(MaterialTheme.spacings.small)) {
-        Row(
-            horizontalArrangement = Arrangement.spacedBy(MaterialTheme.spacings.small),
-            verticalAlignment = Alignment.CenterVertically,
-        ) {
-            media.year?.let { Text(text = it, style = MaterialTheme.typography.bodyMedium) }
-            details.runtimeMinutes?.let {
-                Text(
-                    text = stringResource(CoreR.string.runtime_minutes, it),
-                    style = MaterialTheme.typography.bodyMedium,
-                )
-            }
-            media.rating?.let { rating ->
-                Row(verticalAlignment = Alignment.CenterVertically) {
-                    Icon(
-                        painter = painterResource(CoreR.drawable.ic_star),
-                        contentDescription = null,
-                        tint = Color("#F2C94C".toColorInt()),
-                    )
-                    Spacer(Modifier.width(MaterialTheme.spacings.extraSmall))
-                    Text(
-                        text = "%.1f".format(rating),
-                        style = MaterialTheme.typography.bodyMedium,
-                    )
-                }
-            }
-            media.status?.let { SeerrStatusBadge(it) }
-        }
-        if (details.genres.isNotEmpty()) {
-            Text(
-                text = details.genres.joinToString(),
-                style = MaterialTheme.typography.bodyMedium,
-            )
-        }
-    }
-}
-
-@Composable
-private fun ColumnScope.Actions(
+private fun Actions(
     details: SeerrDetails,
     isSending: Boolean,
     onAction: (SeerrDetailsAction) -> Unit,
 ) {
     var showCancelDialog by rememberSaveable { mutableStateOf(false) }
 
-    details.jellyfinId?.let { jellyfinId ->
-        LoadingButton(
-            text = stringResource(SeerrR.string.seerr_open),
-            onClick = { onAction(SeerrDetailsAction.OnOpenClick(jellyfinId)) },
-            modifier = Modifier.fillMaxWidth(),
-        )
-    }
-    if (details.media.type == SeerrMediaType.SHOW) {
-        SeasonRequest(details, isSending, onAction)
-    } else if (details.canBeRequested && details.isAllowedToRequest) {
-        LoadingButton(
-            text = stringResource(SeerrR.string.seerr_request),
-            onClick = { onAction(SeerrDetailsAction.OnRequestClick(emptyList())) },
-            isLoading = isSending,
-            modifier = Modifier.fillMaxWidth(),
-        )
-    }
-    if (details.canBeRequested && !details.isAllowedToRequest) {
-        Text(text = stringResource(SeerrR.string.seerr_request_not_allowed))
-    }
-    if (details.pendingRequestIds.isNotEmpty()) {
-        OutlinedButton(
-            onClick = { showCancelDialog = true },
-            enabled = !isSending,
-            modifier = Modifier.fillMaxWidth(),
-        ) {
-            Text(text = stringResource(SeerrR.string.seerr_cancel_request))
+    Column(verticalArrangement = Arrangement.spacedBy(MaterialTheme.spacings.small)) {
+        details.jellyfinId?.let { jellyfinId ->
+            SeerrButton(
+                text = stringResource(SeerrR.string.seerr_open),
+                onClick = { onAction(SeerrDetailsAction.OnOpenClick(jellyfinId)) },
+                icon = CoreR.drawable.ic_library,
+            )
+        }
+        if (details.canBeRequested && details.isAllowedToRequest) {
+            RequestButton(details, isSending, onAction)
+        } else if (details.canBeRequested) {
+            Text(text = stringResource(SeerrR.string.seerr_request_not_allowed))
+        }
+        if (details.pendingRequestIds.isNotEmpty()) {
+            SeerrButton(
+                text = stringResource(SeerrR.string.seerr_cancel_request),
+                onClick = { showCancelDialog = true },
+                icon = CoreR.drawable.ic_x,
+                isPrimary = false,
+                enabled = !isSending,
+            )
         }
     }
 
@@ -268,55 +215,56 @@ private fun ColumnScope.Actions(
     }
 }
 
+/** Requests at once, or asks for the seasons when there is something to choose. */
 @Composable
-private fun ColumnScope.SeasonRequest(
+private fun RequestButton(
     details: SeerrDetails,
     isSending: Boolean,
     onAction: (SeerrDetailsAction) -> Unit,
 ) {
     val requestable = details.requestableSeasons
-    val canRequest = details.canBeRequested && details.isAllowedToRequest
-    val canChoose = canRequest && details.canChooseSeasons
-    // A single season doesn't have to be chosen
-    var selected by
-        rememberSaveable(requestable, canChoose) {
-            mutableStateOf(if (!canChoose || requestable.size == 1) requestable else emptyList())
-        }
+    val isShow = details.media.type == SeerrMediaType.SHOW
+    val canChoose = isShow && details.canChooseSeasons && requestable.size > 1
+    var showSeasons by rememberSaveable { mutableStateOf(false) }
 
-    Column {
-        if (canChoose && requestable.size > 1) {
-            SeasonRow(
-                name = stringResource(SeerrR.string.seerr_all_seasons),
-                isSelected = selected.size == requestable.size,
-                onSelectedChange = { selected = if (it) requestable else emptyList() },
-                enabled = !isSending,
-            )
-        }
-        details.seasons.forEach { season ->
-            SeasonRow(
-                name = season.name,
-                isSelected = season.number in selected,
-                onSelectedChange = {
-                    selected = if (it) selected + season.number else selected - season.number
-                },
-                enabled = canChoose && !isSending,
-                status = season.status,
-                showCheckbox = canChoose && season.status == null,
-            )
-        }
-    }
-    if (canRequest) {
-        val text =
-            if (selected.isEmpty()) stringResource(SeerrR.string.seerr_request)
+    SeerrButton(
+        text =
+            if (isShow && !canChoose) requestSeasonsText(requestable.size)
+            else stringResource(SeerrR.string.seerr_request),
+        onClick = {
+            if (canChoose) showSeasons = true
             else
-                pluralStringResource(
-                    SeerrR.plurals.seerr_request_seasons,
-                    selected.size,
-                    selected.size,
+                onAction(
+                    SeerrDetailsAction.OnRequestClick(if (isShow) requestable else emptyList()),
                 )
-        SeasonRequestButton(text, isSending, selected.isNotEmpty()) {
-            onAction(SeerrDetailsAction.OnRequestClick(selected.sorted()))
-        }
+        },
+        icon = CoreR.drawable.ic_plus,
+        // What is there already can be watched right away
+        isPrimary = details.jellyfinId == null,
+        isLoading = isSending,
+    )
+
+    if (showSeasons && canChoose) {
+        SeerrSeasonSheet(
+            seasons = details.seasons,
+            onRequestClick = { seasons ->
+                showSeasons = false
+                onAction(SeerrDetailsAction.OnRequestClick(seasons))
+            },
+            onDismiss = { showSeasons = false },
+        )
+    }
+}
+
+@Composable
+private fun Seasons(seasons: List<SeerrSeason>) {
+    Column {
+        Text(
+            text = stringResource(CoreR.string.seasons),
+            fontWeight = FontWeight.Bold,
+            style = MaterialTheme.typography.titleLarge,
+        )
+        seasons.forEach { SeerrSeasonRow(name = it.name, status = it.status) }
     }
 }
 
@@ -340,87 +288,29 @@ private fun CancelRequestDialog(onConfirm: () -> Unit, onDismiss: () -> Unit) {
 }
 
 @Composable
-private fun SeasonRequestButton(
-    text: String,
-    isSending: Boolean,
-    enabled: Boolean,
-    onClick: () -> Unit,
-) {
-    if (enabled) {
-        LoadingButton(
-            text = text,
-            onClick = onClick,
-            isLoading = isSending,
-            modifier = Modifier.fillMaxWidth(),
-        )
-    } else {
-        Button(onClick = onClick, enabled = false, modifier = Modifier.fillMaxWidth()) {
-            Text(text = text)
-        }
-    }
-}
-
-@Composable
-private fun SeasonRow(
-    name: String,
-    isSelected: Boolean,
-    onSelectedChange: (Boolean) -> Unit,
-    enabled: Boolean,
-    status: SeerrStatus? = null,
-    showCheckbox: Boolean = true,
-) {
-    Row(
-        modifier =
-            Modifier.fillMaxWidth()
-                .then(
-                    if (showCheckbox) {
-                        Modifier.toggleable(
-                            value = isSelected,
-                            enabled = enabled,
-                            role = Role.Checkbox,
-                            onValueChange = onSelectedChange,
-                        )
-                    } else {
-                        Modifier
-                    },
-                )
-                .heightIn(min = 48.dp),
-        horizontalArrangement = Arrangement.spacedBy(MaterialTheme.spacings.medium),
-        verticalAlignment = Alignment.CenterVertically,
-    ) {
-        Text(text = name, modifier = Modifier.weight(1f))
-        status?.let { SeerrStatusBadge(it) }
-        if (showCheckbox) {
-            Checkbox(checked = isSelected, onCheckedChange = null, enabled = enabled)
-        }
-    }
+private fun DetailsPreview(state: SeerrDetailsState) {
+    FindroidTheme { Surface { SeerrDetailsScreenLayout(state = state, onAction = {}) } }
 }
 
 @PreviewScreenSizes
+@PreviewLightDark
 @Composable
 private fun SeerrDetailsScreenLayoutPreview() {
-    FindroidTheme {
-        SeerrDetailsScreenLayout(
-            state =
-                SeerrDetailsState(
-                    details =
-                        SeerrDetails(
-                            media = dummySeerrMedia,
-                            genres = listOf("Drama", "Science fiction"),
-                            runtimeMinutes = 33,
-                            seasons =
-                                listOf(
-                                    SeerrSeason(1, "Season 1", SeerrStatus.AVAILABLE),
-                                    SeerrSeason(2, "Season 2", null),
-                                    SeerrSeason(3, "Season 3", null),
-                                ),
-                            isAllowedToRequest = true,
-                            canChooseSeasons = true,
-                            pendingRequestIds = listOf(1),
-                            jellyfinId = null,
-                        ),
-                ),
-            onAction = {},
-        )
-    }
+    DetailsPreview(
+        SeerrDetailsState(
+            details = dummySeerrDetails,
+            similar = List(5) { dummySeerrMedia.copy(id = it) },
+        ),
+    )
+}
+
+@Preview(showBackground = true)
+@Composable
+private fun SeerrDetailsScreenLayoutErrorPreview() {
+    DetailsPreview(
+        SeerrDetailsState(
+            details = dummySeerrDetails,
+            error = UiText.StringResource(SeerrR.string.seerr_error_unreachable),
+        ),
+    )
 }

@@ -29,6 +29,11 @@ class SeerrDetailsViewModel @Inject constructor(private val repository: SeerrRep
             _state.update { it.copy(error = null) }
             loadDetails()
         }
+        viewModelScope.launch {
+            // Only an addition, so the details are also shown without it
+            tryWithSeerr(onError = {}) { repository.getSimilar(type, id) }
+                ?.let { similar -> _state.update { it.copy(similar = similar) } }
+        }
     }
 
     fun onAction(action: SeerrDetailsAction) {

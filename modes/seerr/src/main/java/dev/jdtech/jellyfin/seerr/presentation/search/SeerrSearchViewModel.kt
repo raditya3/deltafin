@@ -49,7 +49,10 @@ class SeerrSearchViewModel @Inject constructor(private val repository: SeerrRepo
     private suspend fun loadPage() {
         val result =
             tryWithSeerr(
-                onError = { error -> _state.update { it.copy(error = error, hasMore = false) } },
+                onError = { error ->
+                    // What follows can still be loaded with another try
+                    _state.update { it.copy(error = error, hasMore = it.hasMore && page > 0) }
+                },
             ) {
                 repository.search(_state.value.query, page + 1)
             }

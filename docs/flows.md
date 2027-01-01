@@ -94,9 +94,11 @@ shows. These tests also use a pretend Seerr server.
 | Connect with a password | Only asked when Quick Connect isn't possible. Works with Jellyfin and Seerr accounts, the password isn't stored | `SeerrRepositoryTest`, `SeerrViewModelsTest` |
 | Session has expired | Logs in again once, otherwise asks the user to do it | `SeerrRepositoryTest` |
 | Disconnect, or remove the user | Removes the login, even if Seerr can't be reached. Every user has their own | `SeerrRepositoryTest`, `SeerrViewModelsTest` |
-| Discover | Shows the own requests, trending, popular and upcoming titles. The tab only exists when connected and online | `SeerrRepositoryTest`, `SeerrViewModelsTest` |
-| Search for new titles | Starts after a short pause in typing, and loads more at the end | `SeerrRepositoryTest`, `SeerrViewModelsTest` |
-| Request a movie or seasons | Offers what isn't requested or available yet, if the account is allowed to. Shows the reason when Seerr refuses it | `SeerrRepositoryTest`, `SeerrViewModelsTest` |
+| Discover | Shows recommendations first, then genres, trending titles, the own requests, popular and upcoming titles. A large one is at the top, if possible one to request. The tab only exists when connected and online | `SeerrRepositoryTest`, `SeerrViewModelsTest` |
+| Recommendations | Titles that are like what was watched lately in Jellyfin or requested, and like the one that is open. Works without the watched titles if Jellyfin can't tell them | `SeerrRepositoryTest`, `SeerrViewModelsTest` |
+| Browse with filters | Finds movies or shows by genre, rating, decade and length, sorted by popularity, rating or date. Keeps what also exists when the type is changed, and loads more at the end, with another try after an error | `SeerrRepositoryTest`, `SeerrViewModelsTest` |
+| Search for new titles | Starts after a short pause in typing, and loads more at the end, with another try after an error | `SeerrRepositoryTest`, `SeerrViewModelsTest` |
+| Request a movie or seasons | Offers what isn't requested or available yet, if the account is allowed to. Asks which seasons if there are several. Shows the reason when Seerr refuses it | `SeerrRepositoryTest`, `SeerrViewModelsTest` |
 | Cancel a request | Only own requests that nobody has decided about yet | `SeerrRepositoryTest`, `SeerrViewModelsTest` |
 | Open an available title | Goes to the movie or show in Jellyfin | `SeerrRepositoryTest` |
 

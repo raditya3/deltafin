@@ -6,18 +6,27 @@ import dev.jdtech.jellyfin.models.User
 import dev.jdtech.jellyfin.seerr.data.SeerrHttpException
 import dev.jdtech.jellyfin.seerr.data.SeerrRepositoryImpl
 import dev.jdtech.jellyfin.seerr.data.SeerrServerFinder
+import dev.jdtech.jellyfin.seerr.data.toQuery
 import dev.jdtech.jellyfin.seerr.domain.SeerrAccountType
 import dev.jdtech.jellyfin.seerr.domain.SeerrConnection
+import dev.jdtech.jellyfin.seerr.domain.SeerrFilter
+import dev.jdtech.jellyfin.seerr.domain.SeerrLength
 import dev.jdtech.jellyfin.seerr.domain.SeerrList
 import dev.jdtech.jellyfin.seerr.domain.SeerrMediaType
+import dev.jdtech.jellyfin.seerr.domain.SeerrPeriod
+import dev.jdtech.jellyfin.seerr.domain.SeerrSort
 import dev.jdtech.jellyfin.seerr.domain.SeerrStatus
+import dev.jdtech.jellyfin.testing.ServerItems
 import dev.jdtech.jellyfin.testing.TestEnvironment
 import dev.jdtech.jellyfin.testing.TestServer
+import java.time.LocalDate
 import java.util.UUID
 import kotlinx.coroutines.async
 import kotlinx.coroutines.awaitAll
+import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.runBlocking
+import kotlinx.coroutines.withTimeout
 import mockwebserver3.MockResponse
 import okhttp3.OkHttpClient
 import org.junit.After
@@ -342,6 +351,172 @@ class SeerrRepositoryTest {
         assertTrue(repository.getDetails(SeerrMediaType.MOVIE, 10).isAllowedToRequest)
         assertFalse(repository.getDetails(SeerrMediaType.SHOW, 20).isAllowedToRequest)
     }
+
+    // Discover
+
+    private fun filterQuery(filter: SeerrFilter): Map<String, String?> = runBlocking {
+        repository.getFiltered(filter, page = 2)
+        val url = seerr.requests.last().url
+        url.queryParameterNames.associateWith { url.queryParameter(it) }
+    }
+
+    @Test
+    fun `finds movies with filters`() = runBlocking {
+        repository.connect(seerr.address)
+
+        assertEquals(
+            mapOf("page" to "2", "sortBy" to "popularity.desc"),
+            filterQuery(SeerrFilter()),
+        )
+        assertEquals(1, seerr.requestsTo("discover/movies").size)
+        assertEquals(
+            mapOf(
+                "page" to "2",
+                "sortBy" to "vote_average.desc",
+                "genre" to "12,28",
+                "voteAverageGte" to "7",
+                // Not the ones with a single vote
+                "voteCountGte" to "200",
+                "primaryReleaseDateGte" to "1990-01-01",
+                "primaryReleaseDateLte" to "1999-12-31",
+                "withRuntimeGte" to "90",
+                "withRuntimeLte" to "120",
+            ),
+            filterQuery(
+                SeerrFilter(
+                    sort = SeerrSort.RATING,
+                    genreIds = setOf(28, 12),
+                    minRating = 7,
+                    period = SeerrPeriod.NINETIES,
+                    length = SeerrLength.MEDIUM,
+                ),
+            ),
+        )
+    }
+
+    @Test
+    fun `finds new shows, but not future ones`() = runBlocking {
+        repository.connect(seerr.address)
+        val today = LocalDate.of(2026, 5, 1)
+        val filter =
+            SeerrFilter(
+                type = SeerrMediaType.SHOW,
+                sort = SeerrSort.NEWEST,
+                length = SeerrLength.LONG,
+            )
+
+        assertEquals(
+            mapOf(
+                "page" to "1",
+                "sortBy" to "first_air_date.desc",
+                "voteCountGte" to "10",
+                "firstAirDateLte" to "2026-05-01",
+            ),
+            filter.toQuery(page = 1, today).toMap(),
+        )
+        // The end of the decade is earlier than today
+        assertEquals(
+            "2019-12-31",
+            filter.copy(period = SeerrPeriod.TENS).toQuery(1, today).toMap()["firstAirDateLte"],
+        )
+        filterQuery(filter)
+        assertEquals(1, seerr.requestsTo("discover/tv").size)
+    }
+
+    @Test
+    fun `lists the genres with different pictures`() = runBlocking {
+        repository.connect(seerr.address)
+
+        val genres = repository.getGenres(SeerrMediaType.MOVIE)
+
+        assertEquals(listOf("Action", "Adventure", "Documentary"), genres.map { it.name })
+        assertEquals(
+            listOf(
+                "https://image.tmdb.org/t/p/w780/a.jpg",
+                "https://image.tmdb.org/t/p/w780/b.jpg",
+                null,
+            ),
+            genres.map { it.backdropUrl },
+        )
+    }
+
+    @Test
+    fun `recommends what is like the watched and requested titles`() = runBlocking {
+        repository.connect(seerr.address)
+        val movie = ServerItems.movie().copy(name = "Arrival", providerIds = mapOf("Tmdb" to "1"))
+        val show = ServerItems.show().copy(providerIds = mapOf("tmdb" to "2", "Imdb" to "tt1"))
+        environment.server.overrides["/Items"] = {
+            val request = environment.server.requests.last()
+            when {
+                request.url.queryParameter("ids") != null -> environment.server.items(show)
+                else ->
+                    environment.server.items(
+                        ServerItems.episode(indexNumber = 2),
+                        ServerItems.episode(),
+                        movie,
+                        movie.copy(id = UUID(9, 9), name = "Arrival 4K"),
+                        // Jellyfin doesn't know what this one is
+                        ServerItems.movie(),
+                    )
+            }
+        }
+        seerr.recommendations["tv/2"] = movies(1, 5, 6)
+        seerr.recommendations["movie/1"] = movies(6, 7)
+        seerr.recommendations["movie/10"] = movies(8)
+        val requests = repository.getOwnRequests().filter { it.type == SeerrMediaType.MOVIE }
+
+        val result = repository.getRecommendations { requests }
+
+        // Not what was watched, and nothing twice
+        assertEquals(
+            listOf("Test show" to listOf(5, 6), "Arrival" to listOf(7), "Sintel" to listOf(8)),
+            result.map { recommendation ->
+                recommendation.title to recommendation.items.map { it.id }
+            },
+        )
+        assertEquals(listOf(true, true, false), result.map { it.isWatched })
+        assertEquals(1, seerr.requestsTo("movie/1/recommendations").size)
+        val played = environment.server.requestsTo("/Items").first().url
+        assertEquals("IsPlayed", played.queryParameter("filters"))
+        assertEquals("DatePlayed", played.queryParameter("sortBy"))
+    }
+
+    @Test
+    fun `recommends something even if Jellyfin or one title doesn't work`() = runBlocking {
+        repository.connect(seerr.address)
+        environment.server.failWith("/Items", 500)
+        seerr.overrides["tv/20/recommendations"] = { seerr.json("{}", 500) }
+        seerr.recommendations["movie/10"] = movies(8)
+
+        val result = repository.getRecommendations { repository.getOwnRequests() }
+
+        assertEquals("Sintel", result.single().title)
+        assertFalse(result.single().isWatched)
+    }
+
+    @Test
+    fun `doesn't wait for the requests before it looks for what is like a watched title`() =
+        runBlocking {
+            repository.connect(seerr.address)
+            val movie =
+                ServerItems.movie().copy(name = "Arrival", providerIds = mapOf("Tmdb" to "1"))
+            environment.server.overrides["/Items"] = { environment.server.items(movie) }
+            seerr.recommendations["movie/1"] = movies(7)
+
+            val result = repository.getRecommendations {
+                withTimeout(5_000) {
+                    while (seerr.requestsTo("movie/1/recommendations").isEmpty()) delay(10)
+                }
+                emptyList()
+            }
+
+            assertEquals("Arrival", result.single().title)
+        }
+
+    private fun movies(vararg ids: Int) =
+        ids.joinToString(prefix = """{"results":[""", postfix = "]}") {
+            """{"id":$it,"mediaType":"movie","title":"Movie $it"}"""
+        }
 
     // Request
 

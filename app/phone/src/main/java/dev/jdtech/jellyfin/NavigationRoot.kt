@@ -632,6 +632,11 @@ private fun EntryProviderScope<NavKey>.seerrEntries(navigator: Navigator) {
                         },
                     )
                 },
+            onMediaClick =
+                resumedAction { media ->
+                    // Similar titles often lead back to one that is already open
+                    navigator.navigateOrReuse(SeerrDetailsRoute(type = media.type, id = media.id))
+                },
         )
     }
 }

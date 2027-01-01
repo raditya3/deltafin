@@ -48,6 +48,14 @@ internal data class MediaDto(
 
 @Serializable internal data class GenreDto(val name: String? = null)
 
+/** The backdrops are of popular titles of the genre. */
+@Serializable
+internal data class GenreSliderDto(
+    val id: Int,
+    val name: String? = null,
+    val backdrops: List<String> = emptyList(),
+)
+
 @Serializable
 internal data class SeasonDto(
     val seasonNumber: Int,

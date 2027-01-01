@@ -25,6 +25,17 @@ interface SeerrRepository {
     /** Pages start at 1. */
     suspend fun search(query: String, page: Int): SeerrSearchPage
 
+    suspend fun getFiltered(filter: SeerrFilter, page: Int): SeerrSearchPage
+
+    suspend fun getGenres(type: SeerrMediaType): List<SeerrGenre>
+
+    /** Based on what the user has watched lately in Jellyfin, and on their [requests]. */
+    suspend fun getRecommendations(
+        requests: suspend () -> List<SeerrMedia>,
+    ): List<SeerrRecommendation>
+
+    suspend fun getSimilar(type: SeerrMediaType, id: Int): List<SeerrMedia>
+
     /** The latest ones first. */
     suspend fun getOwnRequests(): List<SeerrMedia>
 

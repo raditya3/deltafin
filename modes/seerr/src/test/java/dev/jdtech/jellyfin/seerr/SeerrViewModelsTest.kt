@@ -5,13 +5,18 @@ import dev.jdtech.jellyfin.models.UiText
 import dev.jdtech.jellyfin.seerr.domain.SeerrAccountType
 import dev.jdtech.jellyfin.seerr.domain.SeerrConnection
 import dev.jdtech.jellyfin.seerr.domain.SeerrDetails
+import dev.jdtech.jellyfin.seerr.domain.SeerrFilter
+import dev.jdtech.jellyfin.seerr.domain.SeerrGenre
+import dev.jdtech.jellyfin.seerr.domain.SeerrLength
 import dev.jdtech.jellyfin.seerr.domain.SeerrList
 import dev.jdtech.jellyfin.seerr.domain.SeerrMedia
 import dev.jdtech.jellyfin.seerr.domain.SeerrMediaType
+import dev.jdtech.jellyfin.seerr.domain.SeerrRecommendation
 import dev.jdtech.jellyfin.seerr.domain.SeerrRepository
 import dev.jdtech.jellyfin.seerr.domain.SeerrSearchPage
 import dev.jdtech.jellyfin.seerr.domain.SeerrSeason
 import dev.jdtech.jellyfin.seerr.domain.SeerrStatus
+import dev.jdtech.jellyfin.seerr.presentation.browse.SeerrBrowseViewModel
 import dev.jdtech.jellyfin.seerr.presentation.connect.SeerrConnectAction
 import dev.jdtech.jellyfin.seerr.presentation.connect.SeerrConnectViewModel
 import dev.jdtech.jellyfin.seerr.presentation.details.SeerrDetailsAction
@@ -106,6 +111,172 @@ class SeerrViewModelsTest {
         assertEquals(1, viewModel.state.value.sections.size)
     }
 
+    @Test
+    fun `features a title with artwork that can be requested`() {
+        val available = media(2, SeerrStatus.AVAILABLE).copy(backdropUrl = "2")
+        val requestable = media(3).copy(backdropUrl = "3")
+        fun feature(vararg items: SeerrMedia): SeerrMedia? {
+            repository.lists[SeerrList.TRENDING] = { items.toList() }
+            return DiscoverViewModel(repository).apply { load() }.state.value.featured?.media
+        }
+
+        assertEquals(requestable, feature(media(1), available, requestable))
+        assertEquals(available, feature(media(1), available))
+        assertNull(feature(media(1)))
+    }
+
+    @Test
+    fun `doesn't feature an own request`() {
+        repository.ownRequests = listOf(media(1).copy(backdropUrl = "1"))
+        val viewModel = DiscoverViewModel(repository)
+
+        viewModel.load()
+        assertEquals(
+            R.string.seerr_section_requests,
+            viewModel.state.value.sections.single().title,
+        )
+        assertNull(viewModel.state.value.featured)
+
+        val popular = media(2).copy(backdropUrl = "2")
+        repository.lists[SeerrList.POPULAR_MOVIES] = { listOf(popular) }
+        viewModel.load()
+        assertEquals(popular, viewModel.state.value.featured?.media)
+    }
+
+    @Test
+    fun `shows recommendations first`() {
+        val recommended = media(5).copy(backdropUrl = "5")
+        repository.lists[SeerrList.TRENDING] = { listOf(media(1).copy(backdropUrl = "1")) }
+        repository.ownRequests = listOf(media(2))
+        repository.recommendations = { requests ->
+            assertEquals(listOf(media(2)), requests)
+            listOf(
+                SeerrRecommendation("Arrival", isWatched = true, listOf(recommended)),
+                SeerrRecommendation("Dune", isWatched = false, listOf(media(6))),
+            )
+        }
+        val viewModel = DiscoverViewModel(repository)
+
+        viewModel.load()
+
+        val state = viewModel.state.value
+        assertEquals(
+            listOf(
+                R.string.seerr_section_watched to "Arrival",
+                R.string.seerr_section_requested to "Dune",
+                R.string.seerr_section_trending to null,
+                R.string.seerr_section_requests to null,
+            ),
+            state.sections.map { it.title to it.titleArgument },
+        )
+        assertEquals(recommended, state.featured?.media)
+        assertEquals("Arrival", state.featured?.section?.titleArgument)
+    }
+
+    @Test
+    fun `loads the genres until they are there`() {
+        repository.lists[SeerrList.TRENDING] = { listOf(media(1)) }
+        val viewModel = DiscoverViewModel(repository)
+
+        repository.genres = { throw IOException() }
+        viewModel.load()
+        assertTrue(viewModel.state.value.genres.isEmpty())
+        assertNull(viewModel.state.value.error)
+
+        var count = 0
+        repository.genres = { listOf(SeerrGenre(++count, "Drama", null)) }
+        viewModel.load()
+        viewModel.load()
+        assertEquals(SeerrMediaType.entries.toSet(), viewModel.state.value.genres.keys)
+        assertEquals(2, count)
+    }
+
+    // Browse
+
+    @Test
+    fun `browses with filters and loads more`() {
+        val filter = SeerrFilter(genreIds = setOf(18), minRating = 7)
+        repository.pages = mapOf(1 to listOf(media(1), media(2)), 2 to listOf(media(2), media(3)))
+        val viewModel = SeerrBrowseViewModel(repository)
+        viewModel.loadMore()
+        assertTrue(repository.filters.isEmpty())
+
+        viewModel.browse(filter)
+        assertEquals(listOf(1, 2), viewModel.state.value.items.map { it.id })
+        assertTrue(viewModel.state.value.hasMore)
+
+        viewModel.loadMore()
+        viewModel.loadMore()
+        assertEquals(listOf(1, 2, 3), viewModel.state.value.items.map { it.id })
+        assertEquals(listOf(filter to 1, filter to 2), repository.filters)
+
+        viewModel.browse(null)
+        assertNull(viewModel.state.value.filter)
+        assertTrue(viewModel.state.value.items.isEmpty())
+    }
+
+    @Test
+    fun `can browse again after an error`() {
+        repository.error = IOException()
+        val viewModel = SeerrBrowseViewModel(repository)
+
+        viewModel.browse(SeerrFilter())
+        assertError(R.string.seerr_error_unreachable, viewModel.state.value.error)
+        assertFalse(viewModel.state.value.isLoading)
+
+        repository.error = null
+        repository.pages = mapOf(1 to listOf(media(1)))
+        viewModel.browse(viewModel.state.value.filter)
+        assertNull(viewModel.state.value.error)
+        assertEquals(1, viewModel.state.value.items.size)
+    }
+
+    @Test
+    fun `can try again when more can't be loaded`() = runTest {
+        repository.pages = mapOf(1 to listOf(media(1)), 2 to listOf(media(2)))
+        val browse = SeerrBrowseViewModel(repository)
+        val search = SeerrSearchViewModel(repository)
+        browse.browse(SeerrFilter())
+        search.search("si")
+        advanceUntilIdle()
+
+        repository.error = IOException()
+        browse.loadMore()
+        search.loadMore()
+        advanceUntilIdle()
+        assertError(R.string.seerr_error_unreachable, browse.state.value.error)
+        assertError(R.string.seerr_error_unreachable, search.state.value.error)
+        assertTrue(browse.state.value.hasMore && search.state.value.hasMore)
+
+        repository.error = null
+        browse.loadMore()
+        search.loadMore()
+        advanceUntilIdle()
+        assertNull(browse.state.value.error)
+        assertNull(search.state.value.error)
+        assertEquals(listOf(1, 2), browse.state.value.items.map { it.id })
+        assertEquals(listOf(1, 2), search.state.value.items.map { it.id })
+    }
+
+    @Test
+    fun `keeps the filters that the other type has as well`() {
+        val filter =
+            SeerrFilter(
+                genreIds = setOf(18, 28),
+                minRating = 7,
+                length = SeerrLength.SHORT,
+            )
+        assertEquals(4, filter.count)
+
+        val changed = filter.withType(SeerrMediaType.SHOW, listOf(SeerrGenre(18, "Drama", null)))
+
+        assertEquals(
+            SeerrFilter(type = SeerrMediaType.SHOW, genreIds = setOf(18), minRating = 7),
+            changed,
+        )
+        assertEquals(2, changed.count)
+    }
+
     // Search
 
     @Test
@@ -165,6 +336,21 @@ class SeerrViewModelsTest {
     // Details
 
     @Test
+    fun `shows similar titles`() {
+        repository.similar = { listOf(media(5)) }
+        val viewModel = SeerrDetailsViewModel(repository)
+        viewModel.load(MOVIE, 1)
+        assertEquals(listOf(media(5)), viewModel.state.value.similar)
+
+        // The details don't depend on them
+        repository.similar = { throw IOException() }
+        val other = SeerrDetailsViewModel(repository)
+        other.load(MOVIE, 1)
+        assertNull(other.state.value.error)
+        assertEquals(1, other.state.value.details?.media?.id)
+    }
+
+    @Test
     fun `requests and cancels`() {
         val viewModel = SeerrDetailsViewModel(repository)
         viewModel.load(SeerrMediaType.SHOW, 20)
@@ -204,6 +390,11 @@ class SeerrViewModelsTest {
         var requestError: Exception? = null
         var connection: SeerrConnection = SeerrConnection.Connected
         var pages = emptyMap<Int, List<SeerrMedia>>()
+        var ownRequests = emptyList<SeerrMedia>()
+        var recommendations: (List<SeerrMedia>) -> List<SeerrRecommendation> = { emptyList() }
+        var genres: () -> List<SeerrGenre> = { emptyList() }
+        var similar: () -> List<SeerrMedia> = { emptyList() }
+        val filters = mutableListOf<Pair<SeerrFilter, Int>>()
         val lists = mutableMapOf<SeerrList, () -> List<SeerrMedia>>()
         val searches = mutableListOf<Pair<String, Int>>()
         val requests = mutableListOf<Triple<SeerrMediaType, Int, List<Int>>>()
@@ -248,9 +439,29 @@ class SeerrViewModelsTest {
             return SeerrSearchPage(pages[page].orEmpty(), hasMore = page + 1 in pages)
         }
 
+        override suspend fun getFiltered(filter: SeerrFilter, page: Int): SeerrSearchPage {
+            failIfNeeded()
+            filters += filter to page
+            return SeerrSearchPage(pages[page].orEmpty(), hasMore = page + 1 in pages)
+        }
+
+        override suspend fun getGenres(type: SeerrMediaType): List<SeerrGenre> {
+            failIfNeeded()
+            return genres()
+        }
+
+        override suspend fun getRecommendations(
+            requests: suspend () -> List<SeerrMedia>,
+        ): List<SeerrRecommendation> {
+            failIfNeeded()
+            return recommendations(requests())
+        }
+
+        override suspend fun getSimilar(type: SeerrMediaType, id: Int) = similar()
+
         override suspend fun getOwnRequests(): List<SeerrMedia> {
             failIfNeeded()
-            return emptyList()
+            return ownRequests
         }
 
         override suspend fun getDetails(type: SeerrMediaType, id: Int): SeerrDetails {

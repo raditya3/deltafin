@@ -1,6 +1,7 @@
 package dev.jdtech.jellyfin.seerr.data
 
 import dev.jdtech.jellyfin.seerr.domain.SeerrDetails
+import dev.jdtech.jellyfin.seerr.domain.SeerrGenre
 import dev.jdtech.jellyfin.seerr.domain.SeerrMedia
 import dev.jdtech.jellyfin.seerr.domain.SeerrMediaType
 import dev.jdtech.jellyfin.seerr.domain.SeerrSeason
@@ -46,6 +47,17 @@ internal fun MediaDto.toMedia(type: SeerrMediaType) =
         backdropUrl = backdropPath?.let { "$IMAGE_URL/w1280$it" },
         status = toStatus(mediaInfo?.status),
     )
+
+/** With a different picture for each of them, as a popular title belongs to several genres. */
+internal fun List<GenreSliderDto>.toGenres(): List<SeerrGenre> {
+    val used = mutableSetOf<String>()
+    return mapNotNull { genre ->
+        val name = genre.name ?: return@mapNotNull null
+        val backdrop = genre.backdrops.firstOrNull { it !in used } ?: genre.backdrops.firstOrNull()
+        backdrop?.let { used += it }
+        SeerrGenre(genre.id, name, backdrop?.let { "$IMAGE_URL/w780$it" })
+    }
+}
 
 /** What has happened to the request is more useful than the status of the media. */
 internal fun RequestDto.toMedia(details: SeerrMedia): SeerrMedia =
