@@ -30,6 +30,8 @@ Results of the review of the whole app in December 2026.
 - The signing key and its passwords are GitHub secrets. Only the release job can read them, and it
   only runs when it is started by hand on `main`.
 - GitHub Actions are set to exact commits, and the download of Gradle is checked with a checksum.
+- Every change on `main` sends the list of libraries in the apps to GitHub, see
+  `.github/workflows/libraries.yaml`. Dependabot warns if one of them has a known security problem.
 - `local.properties` and keystore files are ignored by git.
 
 ## Known limits
