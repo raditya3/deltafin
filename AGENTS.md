@@ -13,7 +13,7 @@ Deltafin is a fork of [Findroid](https://github.com/jarnedemeulemeester/findroid
 - Build: `./gradlew assembleDebug`
 - Test: `./gradlew testLibreDebugUnitTest testDebugUnitTest`
 - Format: `./gradlew ktfmtFormat`, checked by `./gradlew ktfmtCheck`
-- JDK 17 is required
+- JDK 25 is used, always the newest one with long-term support. Gradle downloads it if it is missing, the version is in `Versions.kt`, `gradle/gradle-daemon-jvm.properties` and `build.yaml`
 
 These checks run for every commit. Releases are started by hand, and need them to pass as well, see `.github/workflows/build.yaml`.
 

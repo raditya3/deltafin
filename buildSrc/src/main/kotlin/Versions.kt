@@ -20,5 +20,5 @@ object Versions {
     const val MIN_SDK = 29
     const val BUILD_TOOLS = "37.0.0"
 
-    val JAVA = JavaLanguageVersion.of(17)
+    val JAVA = JavaLanguageVersion.of(25)
 }
