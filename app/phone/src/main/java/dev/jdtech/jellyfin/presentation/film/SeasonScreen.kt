@@ -35,19 +35,25 @@ import androidx.compose.ui.unit.dp
 import androidx.hilt.lifecycle.viewmodel.compose.hiltViewModel
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import dev.jdtech.jellyfin.PlayerActivity
+import dev.jdtech.jellyfin.core.presentation.downloader.EpisodeDownloadAction
+import dev.jdtech.jellyfin.core.presentation.downloader.EpisodeDownloadState
+import dev.jdtech.jellyfin.core.presentation.downloader.EpisodeDownloadViewModel
 import dev.jdtech.jellyfin.core.presentation.dummy.dummySeason
 import dev.jdtech.jellyfin.film.presentation.season.SeasonAction
 import dev.jdtech.jellyfin.film.presentation.season.SeasonState
 import dev.jdtech.jellyfin.film.presentation.season.SeasonViewModel
 import dev.jdtech.jellyfin.models.FindroidItem
+import dev.jdtech.jellyfin.models.isDownloaded
 import dev.jdtech.jellyfin.presentation.film.components.Direction
 import dev.jdtech.jellyfin.presentation.film.components.EpisodeCard
+import dev.jdtech.jellyfin.presentation.film.components.EpisodeDownloadSection
 import dev.jdtech.jellyfin.presentation.film.components.ItemButtonsBar
 import dev.jdtech.jellyfin.presentation.film.components.ItemHeader
 import dev.jdtech.jellyfin.presentation.film.components.ItemPoster
 import dev.jdtech.jellyfin.presentation.film.components.ItemTopBar
 import dev.jdtech.jellyfin.presentation.theme.FindroidTheme
 import dev.jdtech.jellyfin.presentation.theme.spacings
+import dev.jdtech.jellyfin.presentation.utils.LocalOfflineMode
 import dev.jdtech.jellyfin.presentation.utils.rememberSafePadding
 import java.util.UUID
 import org.jellyfin.sdk.model.api.BaseItemKind
@@ -60,11 +66,14 @@ fun SeasonScreen(
     navigateToItem: (item: FindroidItem) -> Unit,
     navigateToSeries: (seriesId: UUID) -> Unit,
     viewModel: SeasonViewModel = hiltViewModel(),
+    downloadViewModel: EpisodeDownloadViewModel = hiltViewModel(),
 ) {
     val context = LocalContext.current
     val state by viewModel.state.collectAsStateWithLifecycle()
+    val downloadState by downloadViewModel.state.collectAsStateWithLifecycle()
 
     LaunchedEffect(true) { viewModel.loadSeason(seasonId = seasonId) }
+    LaunchedEffect(seasonId) { downloadViewModel.observe(seasonId) }
 
     SeasonScreenLayout(
         state = state,
@@ -84,11 +93,19 @@ fun SeasonScreen(
             }
             viewModel.onAction(action)
         },
+        downloadState = downloadState,
+        onDownloadAction = downloadViewModel::onAction,
     )
 }
 
 @Composable
-private fun SeasonScreenLayout(state: SeasonState, onAction: (SeasonAction) -> Unit) {
+private fun SeasonScreenLayout(
+    state: SeasonState,
+    onAction: (SeasonAction) -> Unit,
+    downloadState: EpisodeDownloadState = EpisodeDownloadState(),
+    onDownloadAction: (EpisodeDownloadAction) -> Unit = {},
+) {
+    val isOfflineMode = LocalOfflineMode.current
     val safePadding = rememberSafePadding()
 
     val paddingStart = safePadding.start + MaterialTheme.spacings.default
@@ -165,6 +182,17 @@ private fun SeasonScreenLayout(state: SeasonState, onAction: (SeasonAction) -> U
                         modifier =
                             Modifier.padding(start = paddingStart, end = paddingEnd).fillMaxWidth(),
                         canPlay = state.episodes.isNotEmpty(),
+                        onDownloadEpisodesClick = {
+                                onDownloadAction(
+                                    EpisodeDownloadAction.Open(season.seriesId, season.id),
+                                )
+                            }
+                                .takeIf { !isOfflineMode && state.episodes.isNotEmpty() },
+                    )
+                    EpisodeDownloadSection(
+                        state = downloadState,
+                        onAction = onDownloadAction,
+                        modifier = Modifier.padding(start = paddingStart, end = paddingEnd),
                     )
                 }
                 items(items = state.episodes, key = { episode -> episode.id }) { episode ->
@@ -172,6 +200,9 @@ private fun SeasonScreenLayout(state: SeasonState, onAction: (SeasonAction) -> U
                         episode = episode,
                         onClick = { onAction(SeasonAction.NavigateToItem(episode)) },
                         modifier = Modifier.padding(start = paddingStart, end = paddingEnd),
+                        isDownloaded =
+                            episode.isDownloaded() ||
+                                episode.id in downloadState.progress.downloadedIds,
                     )
                 }
             }

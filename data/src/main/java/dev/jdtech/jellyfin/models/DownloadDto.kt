@@ -40,7 +40,8 @@ enum class DownloadError {
  * @property url Relative to the address of the server, or absolute when it is on another host. Null
  *   as long as the [DownloadType.METADATA] part has not been processed.
  * @property path The partial file, ending with [PARTIAL_DOWNLOAD_SUFFIX].
- * @property totalBytes 0 when unknown.
+ * @property totalBytes 0 when unknown. For [DownloadType.METADATA] the expected size of the video,
+ *   which is only known for sure when its own part has been started.
  * @property downloadedBytes The amount of bytes which are guaranteed to be stored in [path].
  * @property validator The ETag or Last-Modified header of the file on the server.
  */

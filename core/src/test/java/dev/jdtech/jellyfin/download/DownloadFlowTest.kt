@@ -12,6 +12,7 @@ import dev.jdtech.jellyfin.testing.TestEnvironment
 import dev.jdtech.jellyfin.testing.TestItems
 import dev.jdtech.jellyfin.testing.TestServer
 import dev.jdtech.jellyfin.utils.DownloadProgress
+import dev.jdtech.jellyfin.utils.DownloadRequest
 import java.io.File
 import java.util.UUID
 import kotlin.random.Random
@@ -130,6 +131,55 @@ class DownloadFlowTest {
         for (id in listOf(TestItems.EPISODE_ID, TestItems.SEASON_ID, TestItems.SHOW_ID)) {
             assertTrue(stack.storage.imagesDirectory(id).isDirectory)
         }
+    }
+
+    @Test
+    fun `downloads several episodes in order, also after a lost connection`() = runBlocking {
+        addEpisode()
+        // The server chooses the ids, so their order says nothing about the episodes
+        val sourceIds = listOf("c", "a", "b")
+        val requests = sourceIds.mapIndexed { index, sourceId ->
+            val id = UUID(5, index.toLong())
+            val size = video.size.toLong()
+            server.items[id] = ServerItems.episode(id, sourceId, size, indexNumber = index + 1)
+            DownloadRequest(
+                TestItems.episode(
+                    id = id,
+                    indexNumber = index + 1,
+                    sources = listOf(TestItems.source(id = sourceId, size = size)),
+                ),
+                sourceId,
+            )
+        }
+        assertNull(stack.downloader.downloadItems(requests))
+        server.connectionsToDrop = 3
+
+        assertEquals(DownloadQueue.Outcome.INTERRUPTED_WITH_PROGRESS, stack.runner.run(false))
+        val outcomes = generateSequence { runBlocking { stack.runner.run(true) } }
+        assertTrue(outcomes.take(3).contains(DownloadQueue.Outcome.FINISHED))
+
+        for (sourceId in sourceIds) {
+            assertArrayEquals(video, File(database.getSource(sourceId)!!.path).readBytes())
+        }
+        val downloaded = server.requestsTo("/stream").map { it.url.encodedPath.lowercase() }
+        val ids =
+            downloaded.distinct().map { path -> requests.indexOfFirst { "${it.item.id}" in path } }
+        assertEquals(listOf(0, 1, 2), ids)
+    }
+
+    @Test
+    fun `adds the episodes before one that doesn't fit`() = runBlocking {
+        val sizes = listOf(1000L, Long.MAX_VALUE / 2, 1000L)
+        val requests = sizes.mapIndexed { index, size ->
+            val source = TestItems.source(id = "source$index", size = size)
+            val id = UUID(5, index.toLong())
+            DownloadRequest(TestItems.episode(id, sources = listOf(source)), source.id)
+        }
+
+        assertNotNull(stack.downloader.downloadItems(requests))
+
+        val queued = database.getUnfinishedDownloads().map { it.sourceId }.distinct()
+        assertEquals(listOf("source0"), queued)
     }
 
     private fun addEpisode() {

@@ -4,4 +4,24 @@
         <item quantity="one">%d server discovered</item>
         <item quantity="other">%d servers discovered</item>
     </plurals>
+    <plurals name="episode_downloads_next">
+        <item quantity="one">Next episode</item>
+        <item quantity="other">Next %d episodes</item>
+    </plurals>
+    <plurals name="episode_downloads_count">
+        <item quantity="one">%d episode</item>
+        <item quantity="other">%d episodes</item>
+    </plurals>
+    <plurals name="episode_downloads_start">
+        <item quantity="one">Download %d episode</item>
+        <item quantity="other">Download %d episodes</item>
+    </plurals>
+    <plurals name="episode_downloads_remaining">
+        <item quantity="one">%d episode left to download</item>
+        <item quantity="other">%d episodes left to download</item>
+    </plurals>
+    <plurals name="episode_downloads_failed">
+        <item quantity="one">%d episode failed. Tap download to try again</item>
+        <item quantity="other">%d episodes failed. Tap download to try again</item>
+    </plurals>
 </resources>

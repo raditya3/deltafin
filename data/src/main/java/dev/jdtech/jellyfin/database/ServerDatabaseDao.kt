@@ -277,6 +277,20 @@ interface ServerDatabaseDao {
     @Query("SELECT * FROM downloads WHERE sourceId = :sourceId AND type = 'VIDEO' LIMIT 1")
     fun observeVideoDownload(sourceId: String): Flow<DownloadDto?>
 
+    @Query("SELECT * FROM downloads") suspend fun getDownloads(): List<DownloadDto>
+
+    /** The videos of a season or show that are not finished, in the order of the queue. */
+    @Query(
+        "SELECT downloads.* FROM downloads JOIN episodes ON episodes.id = downloads.itemId WHERE downloads.type = 'VIDEO' AND (episodes.seasonId = :parentId OR episodes.seriesId = :parentId) ORDER BY downloads.queuedAt ASC, downloads.sourceId ASC",
+    )
+    fun observeEpisodeDownloads(parentId: UUID): Flow<List<DownloadDto>>
+
+    /** The episodes of a season or show that are completely on the device. */
+    @Query(
+        "SELECT DISTINCT episodes.id FROM episodes JOIN sources ON sources.itemId = episodes.id WHERE sources.path NOT LIKE '%.download' AND (episodes.seasonId = :parentId OR episodes.seriesId = :parentId)",
+    )
+    fun observeDownloadedEpisodes(parentId: UUID): Flow<List<UUID>>
+
     @Query("UPDATE downloads SET state = :state WHERE id = :id")
     suspend fun setDownloadState(id: Long, state: DownloadState)
 

@@ -42,6 +42,10 @@ If you change a flow, change its row and its tests as well.
 |---|---|---|
 | Start a download | Stores the item, then gets the video, subtitles, images, segments and preview images | `DownloadFlowTest`, `DownloaderViewModelTest` |
 | Images of a download | At most 1920 x 1080 pixels, which is enough for posters and the top of a screen. Images that are already on the device are kept | `DownloadFlowTest`, `JellyfinImageSizeTest` |
+| Download several episodes | The button of a show or season offers the next 5 unwatched episodes that aren't on the device, or the whole season, with their size. A show names the season, and continues in the next one. Skips what is downloaded or in the queue, and tries failed ones again | `EpisodeChoicesTest`, `EpisodeDownloadsTest`, `EpisodeDownloadViewModelTest`, `DownloadFlowTest` |
+| Several episodes don't fit | Offers the first ones that do, and counts what is already in the queue. Says how much is missing when none fits | `EpisodeChoicesTest`, `EpisodeDownloadsTest`, `EpisodeDownloadViewModelTest` |
+| Episodes can't be loaded | The sheet explains it and can try again. There is no button in offline mode | `EpisodeDownloadViewModelTest` |
+| Follow or cancel the episodes of a show or season | Shows how many are left and why they wait. "Cancel all" keeps the finished ones | `EpisodeDownloadsTest`, `EpisodeDownloadViewModelTest` |
 | Follow the progress | The button shows the progress, and why a download waits | `DownloaderViewModelTest`, `DownloadWaitReasonTest` |
 | Connection is lost | Continues at the same byte, never from the beginning | `ResumableFileDownloaderTest`, `DownloadFlowTest` |
 | App is closed or killed | The remaining downloads are scheduled again. The file is checked against the last safe position | `DownloadSchedulerTest`, `ResumableFileDownloaderTest` |
