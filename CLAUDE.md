@@ -1,5 +1,14 @@
 @AGENTS.md
 
+# New features
+
+Every new feature, and every change of how one works, has to follow these principles:
+
+@docs/principles.md
+
+- When planning, say how the feature behaves offline and on a slow connection, and how many taps it takes.
+- Before calling it done, go through the checklist at the end of the principles, and report what wasn't checked.
+
 # End-to-end tests
 
 Test as much as possible on the emulator. The user's Galaxy S26 Ultra comes last, and only for what the
