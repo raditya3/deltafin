@@ -6,6 +6,7 @@ Any username and password works for Jellyfin. Seerr uses Quick Connect, or the p
 Change the behaviour while it runs, and combine as needed:
     curl "localhost:18096/e2e?rate=60"            videos are sent with 60 KB per second
     curl "localhost:18096/e2e?delay=2"            every answer takes 2 seconds longer
+    curl "localhost:18096/e2e?watched=8"          the first 8 of the 12 episodes are watched
     curl "localhost:18096/e2e?offline=1"          every connection is dropped, 0 ends it
     curl "localhost:18096/e2e?quickconnect=0"     Seerr asks for a password
     curl "localhost:18096/e2e?expired=1"          the session of Seerr has expired
@@ -28,7 +29,7 @@ from urllib.parse import parse_qs, urlsplit
 CACHE = Path(__file__).parent / ".cache"
 SERVER_ID = "abcdef" * 5 + "ab"
 TEXT = "application/json"
-settings = dict(rate=768, delay=0, offline=0, quickconnect=1, expired=0, quota=0)
+settings = dict(rate=768, delay=0, watched=0, offline=0, quickconnect=1, expired=0, quota=0)
 
 
 def uuid(digit):
@@ -92,11 +93,24 @@ def playable(item_id, name, kind, **extra):
                 MediaSources=[source], **extra)
 
 
-EPISODE = dict(SeriesId=SHOW, SeasonId=SEASON, SeriesName="Test Show", SeasonName="Season 1", ParentIndexNumber=1)
+SECOND_SEASON = uuid("9")
+
+
+def episode(season, number, name):
+    """The first two episodes have simple ids. The others are in another order than the episodes."""
+    first = {1: uuid("7"), 2: uuid("8")} if season == 1 else {}
+    item_id = first.get(number, f"{90 - number:08d}-000{season}-4000-8000-000000000000")
+    return playable(item_id, name, "Episode", IndexNumber=number, ParentIndexNumber=season, SeriesId=SHOW,
+                    SeriesName="Test Show", SeasonId=SEASON if season == 1 else SECOND_SEASON,
+                    SeasonName=f"Season {season}")
+
+
 MOVIES = [playable(MOVIE, "Test Movie", "Movie"), playable(SECOND_MOVIE, "Second Movie", "Movie")]
-EPISODES = [playable(uuid("7"), "Pilot", "Episode", IndexNumber=1, **EPISODE),
-            playable(uuid("8"), "Second Episode", "Episode", IndexNumber=2, **EPISODE)]
-SEASONS = [item(SEASON, "Season 1", "Season", IndexNumber=1, SeriesId=SHOW, SeriesName="Test Show")]
+EPISODES = [episode(1, 1, "Pilot"), episode(1, 2, "Second Episode")]
+EPISODES += [episode(1, number, f"Episode {number}") for number in range(3, 9)]
+EPISODES += [episode(2, number, f"Episode {number}") for number in range(1, 5)]
+SEASONS = [item(season_id, f"Season {number}", "Season", IndexNumber=number, SeriesId=SHOW, SeriesName="Test Show")
+           for number, season_id in ((1, SEASON), (2, SECOND_SEASON))]
 ITEMS = {i["Id"]: i for i in MOVIES + EPISODES + SEASONS + [item(SHOW, "Test Show", "Series", Status="Ended")]}
 
 
@@ -174,12 +188,22 @@ class Jellyfin(Handler):
         if path.endswith("/stream"):
             return self.video()
         if path.endswith("/resume"):
-            return self.items(MOVIES + EPISODES)
+            return self.items(MOVIES + EPISODES[:2])
         if path.endswith("/episodes"):
-            return self.items(EPISODES)
+            # Like the real server, which only sends these when they are asked for
+            asked = urlsplit(self.path).query.lower()
+            hidden = [key for key in ("MediaSources", "CanDownload") if f"fields={key}".lower() not in asked]
+            return self.items([{key: value for key, value in self.with_watched(e).items() if key not in hidden}
+                               for e in EPISODES if e["SeasonId"] == query.get("seasonId", e["SeasonId"])])
         if path.endswith("/seasons"):
-            return self.items(SEASONS)
+            return self.items([self.with_watched(season) for season in SEASONS])
         return self.answer(found) if found and "/mediasegments/" not in path else self.items([])
+
+    def with_watched(self, found):
+        """An episode is watched if it's one of the first, a season if all of its episodes are."""
+        watched = [e["Id"] for e in EPISODES[:settings["watched"]]]
+        ids = [e["Id"] for e in EPISODES if found["Id"] in (e["Id"], e["SeasonId"])]
+        return found | dict(UserData=user_data(found["Id"]) | dict(Played=all(i in watched for i in ids)))
 
     def items(self, items):
         self.answer(dict(Items=items, TotalRecordCount=len(items), StartIndex=0))
