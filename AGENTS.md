@@ -17,6 +17,22 @@ Deltafin is a fork of [Findroid](https://github.com/jarnedemeulemeester/findroid
 
 These checks run for every commit. Releases are started by hand, and need them to pass as well, see `.github/workflows/build.yaml`.
 
+## Commits and versions
+
+The type at the start of a commit message decides the version of the next release, see `.github/next-version.sh`. Nobody sets a version by hand. Choose the type by what changes for the people who use the app, not by how much code changes:
+
+| Type | Use it when | Version |
+|---|---|---|
+| `feat!:`, `fix!:` or another type with `!` | An update takes something away or needs action: a feature or setting is removed, downloads or logins are lost, or a newer Android or Jellyfin server is required | Major, 1.2.3 → 2.0.0 |
+| `feat:` | They can do something new, or something works clearly differently | Minor, 1.2.3 → 1.3.0 |
+| `fix:` | Something works that didn't before | Patch, 1.2.3 → 1.2.4 |
+| `refactor:`, `test:`, `docs:`, `build:`, `ci:`, `chore:` | They notice nothing | Patch, 1.2.3 → 1.2.4 |
+
+- The highest one since the last release counts, and only once: three features are still one minor version.
+- With `!`, explain in the text of the commit what is lost and what to do about it.
+- Ask the user before using `!`. If unsure between two others, take the lower one.
+- Keep different types in different commits, so that the list of changes in the release is right.
+
 ## Modules
 
 - `app/phone`, `app/tv`: Two apps with their own Compose interface. Only the phone app has downloads.

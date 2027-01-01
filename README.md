@@ -58,6 +58,8 @@ Every commit is checked: formatting, unit tests and debug builds. The check "Bui
 
 A release is only made by hand. Open the [Build workflow](https://github.com/raditya3/deltafin/actions/workflows/build.yaml), select "Run workflow" and the branch `main`. If all checks pass, the signed app is added to [Releases](https://github.com/raditya3/deltafin/releases).
 
+Every release gets its version by itself, from the commits since the one before it: `feat!:` or `BREAKING CHANGE:` raises the first number, `feat:` the second one, and anything else the third one. Without new commits there is no release.
+
 The release build is signed with a key from these [repository secrets](https://docs.github.com/actions/security-for-github-actions/security-guides/using-secrets-in-github-actions):
 
 | Secret                      | Value                                |
