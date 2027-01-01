@@ -13,9 +13,9 @@ Deltafin is a fork of [Findroid](https://github.com/jarnedemeulemeester/findroid
 - Build: `./gradlew assembleDebug`
 - Test: `./gradlew testLibreDebugUnitTest testDebugUnitTest`
 - Format: `./gradlew ktfmtFormat`, checked by `./gradlew ktfmtCheck`
-- JDK 25 is used, always the newest one with long-term support. Gradle downloads it if it is missing, the version is in `Versions.kt`, `gradle/gradle-daemon-jvm.properties` and `build.yaml`
+- JDK 25 is used, always the newest one with long-term support. Gradle downloads it if it is missing, the version is in `Versions.kt`, `gradle/gradle-daemon-jvm.properties`, `build.yaml` and `release.yaml`
 
-These checks run for every commit. Releases are started by hand, and need them to pass as well, see `.github/workflows/build.yaml`.
+These checks run for every commit. Releases are started by hand, and need them to pass as well, see `.github/workflows/build.yaml` and `release.yaml`.
 
 ## Commits and versions
 
@@ -31,7 +31,8 @@ The type at the start of a commit message decides the version of the next releas
 - The highest one since the last release counts, and only once: three features are still one minor version.
 - With `!`, explain in the text of the commit what is lost and what to do about it.
 - Ask the user before using `!`. If unsure between two others, take the lower one.
-- Keep different types in different commits, so that the list of changes in the release is right.
+- `feat:` and `fix:` messages are the changelog of the release, see `.github/release-notes.sh`. Write them for the people who use the app.
+- Keep different types in different commits, so that the changelog is right.
 
 ## Modules
 
