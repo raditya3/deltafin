@@ -56,3 +56,7 @@ data class CollectionRoute(val collectionId: String, val collectionName: String)
 @Serializable data object SeerrConnectRoute : NavKey
 
 @Serializable data class SeerrDetailsRoute(val type: SeerrMediaType, val id: Int) : NavKey
+
+/** With what is shown of the actor while their movies are loaded. */
+@Serializable
+data class SeerrPersonRoute(val id: Int, val name: String, val imageUrl: String?) : NavKey

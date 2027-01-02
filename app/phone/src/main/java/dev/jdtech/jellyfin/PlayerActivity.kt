@@ -348,6 +348,7 @@ class PlayerActivity : BasePlayerActivity() {
             itemId = itemId,
             itemKind = itemKind ?: "",
             startFromBeginning = startFromBeginning,
+            movieIds = intent.getStringArrayListExtra("movieIds").orEmpty().map(UUID::fromString),
         )
         hideSystemUI()
     }
@@ -364,6 +365,7 @@ class PlayerActivity : BasePlayerActivity() {
             itemId = itemId,
             itemKind = itemKind ?: "",
             startFromBeginning = startFromBeginning,
+            movieIds = intent.getStringArrayListExtra("movieIds").orEmpty().map(UUID::fromString),
         )
     }
 

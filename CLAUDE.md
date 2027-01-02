@@ -71,6 +71,9 @@ Then go through the changed flow. Some examples:
 - **Offline**: `wifi off`, later `wifi on`.
 - **Seerr**: `open_settings`, `tap_text Seerr`, `tap_field 1`, `type_text 127.0.0.1:5055`, `enter`. The errors
   are `server quickconnect=0` (password `test1234`), `server expired=1` and `server quota=1`.
+- **Movies of an actor**: `server seen=1`, then Discover shows "Jason Example". `tap_text "Jason Example"` and
+  `tap_text "Play their movies"` has to start "Second Movie", because "Test Movie" is watched. With `seen=0` it's
+  "Test Movie" and then "Second Movie".
 - **App killed**: `close_app` is "Force stop", after which Android starts nothing until the app is opened. For
   the normal case, go to the home screen and run `adb shell am kill $APP`.
 

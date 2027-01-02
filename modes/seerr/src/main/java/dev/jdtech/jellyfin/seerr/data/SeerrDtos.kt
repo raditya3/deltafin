@@ -44,7 +44,27 @@ internal data class MediaDto(
     val runtime: Int? = null,
     val genres: List<GenreDto> = emptyList(),
     val seasons: List<SeasonDto> = emptyList(),
+    val credits: CreditsDto? = null,
+    // Only what a person has played in has these two
+    val character: String? = null,
+    val voteCount: Int = 0,
+    // Persons are between the movies and shows that were found
+    val profilePath: String? = null,
 )
+
+/** Of a movie or show. */
+@Serializable internal data class CreditsDto(val cast: List<CastDto> = emptyList())
+
+@Serializable
+internal data class CastDto(
+    val id: Int,
+    val name: String? = null,
+    val character: String? = null,
+    val profilePath: String? = null,
+)
+
+/** What a person has played in. */
+@Serializable internal data class FilmographyDto(val cast: List<MediaDto> = emptyList())
 
 @Serializable internal data class GenreDto(val name: String? = null)
 

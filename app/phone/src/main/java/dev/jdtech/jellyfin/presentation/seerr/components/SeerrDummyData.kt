@@ -4,6 +4,7 @@ import dev.jdtech.jellyfin.seerr.domain.SeerrDetails
 import dev.jdtech.jellyfin.seerr.domain.SeerrGenre
 import dev.jdtech.jellyfin.seerr.domain.SeerrMedia
 import dev.jdtech.jellyfin.seerr.domain.SeerrMediaType
+import dev.jdtech.jellyfin.seerr.domain.SeerrPerson
 import dev.jdtech.jellyfin.seerr.domain.SeerrSeason
 import dev.jdtech.jellyfin.seerr.domain.SeerrStatus
 
@@ -21,6 +22,12 @@ internal val dummySeerrMedia =
         status = SeerrStatus.REQUESTED,
     )
 
+internal val dummySeerrPeople =
+    listOf(
+        SeerrPerson(1, "James Rich", imageUrl = null, role = "Tom Taylor"),
+        SeerrPerson(2, "Alexandra Blatt", imageUrl = null, role = "Sofie Larson"),
+    )
+
 internal val dummySeerrDetails =
     SeerrDetails(
         media = dummySeerrMedia,
@@ -36,6 +43,7 @@ internal val dummySeerrDetails =
         canChooseSeasons = true,
         pendingRequestIds = listOf(1),
         jellyfinId = null,
+        cast = dummySeerrPeople,
     )
 
 internal val dummySeerrGenres =

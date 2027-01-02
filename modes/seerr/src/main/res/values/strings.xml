@@ -2,7 +2,7 @@
     <string name="seerr" translatable="false">Seerr</string>
     <string name="seerr_connection">Seerr connection</string>
     <string name="seerr_discover">Discover</string>
-    <string name="seerr_search">Search movies and shows</string>
+    <string name="seerr_search">Search movies, shows and actors</string>
     <string name="seerr_clear_search">Clear search</string>
     <string name="seerr_no_results">Nothing found</string>
     <string name="seerr_close_search">Close search</string>
@@ -35,6 +35,11 @@
     <string name="seerr_shows">Shows</string>
     <string name="seerr_section_watched">Because you watched %s</string>
     <string name="seerr_section_requested">Because you requested %s</string>
+    <string name="seerr_section_actors">Actors you watch</string>
+    <string name="seerr_section_people">People</string>
+    <string name="seerr_section_cast">Cast</string>
+    <string name="seerr_section_library">In your library</string>
+    <string name="seerr_section_other_movies">More movies</string>
     <string name="seerr_section_movie_genres">Movies by genre</string>
     <string name="seerr_section_show_genres">Shows by genre</string>
     <string name="seerr_section_similar">More like this</string>
@@ -66,6 +71,10 @@
     <string name="seerr_cancel_request_message">Do you want to cancel your request?</string>
     <string name="seerr_keep_request">Keep it</string>
     <string name="seerr_open">Open in library</string>
+    <string name="seerr_person_play">Play their movies</string>
+    <string name="seerr_person_play_hint">One after another, without those you have watched</string>
+    <string name="seerr_person_empty">No movies or shows found. Try another actor.</string>
+    <string name="seerr_person_discover">More in Discover</string>
     <string name="seerr_connect">Connect</string>
     <string name="seerr_connect_message">Request new movies and shows with your Seerr server. Enter its address to connect.</string>
     <string name="seerr_connect_address">Seerr address</string>

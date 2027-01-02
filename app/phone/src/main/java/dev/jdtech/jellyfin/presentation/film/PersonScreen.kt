@@ -12,6 +12,7 @@ import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.lazy.LazyRow
 import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.rememberScrollState
@@ -46,9 +47,15 @@ import dev.jdtech.jellyfin.presentation.film.components.Direction
 import dev.jdtech.jellyfin.presentation.film.components.ItemCard
 import dev.jdtech.jellyfin.presentation.film.components.ItemTopBar
 import dev.jdtech.jellyfin.presentation.film.components.OverviewText
+import dev.jdtech.jellyfin.presentation.seerr.components.SeerrButton
 import dev.jdtech.jellyfin.presentation.theme.FindroidTheme
 import dev.jdtech.jellyfin.presentation.theme.spacings
+import dev.jdtech.jellyfin.presentation.utils.LocalOfflineMode
 import dev.jdtech.jellyfin.presentation.utils.rememberSafePadding
+import dev.jdtech.jellyfin.seerr.R as SeerrR
+import dev.jdtech.jellyfin.seerr.domain.SeerrPerson
+import dev.jdtech.jellyfin.seerr.presentation.SeerrAvailabilityViewModel
+import dev.jdtech.jellyfin.settings.R as SettingsR
 import java.util.UUID
 
 @Composable
@@ -57,9 +64,18 @@ fun PersonScreen(
     navigateBack: () -> Unit,
     navigateHome: () -> Unit,
     navigateToItem: (item: FindroidItem) -> Unit,
+    onDiscoverClick: (SeerrPerson) -> Unit,
     viewModel: PersonViewModel = hiltViewModel(),
+    seerrViewModel: SeerrAvailabilityViewModel = hiltViewModel(),
 ) {
     val state by viewModel.state.collectAsStateWithLifecycle()
+    val isSeerrConnected by seerrViewModel.isConnected.collectAsStateWithLifecycle()
+    // The same condition as for the tab
+    val hasDiscover = isSeerrConnected && !LocalOfflineMode.current
+    val seerrPerson =
+        state.person?.let { person ->
+            person.tmdbId?.let { SeerrPerson(it, person.name, person.images.primary?.toString()) }
+        }
 
     LaunchedEffect(true) { viewModel.loadPerson(personId) }
 
@@ -72,11 +88,20 @@ fun PersonScreen(
                 is PersonAction.NavigateToItem -> navigateToItem(action.item)
             }
         },
+        onDiscoverClick =
+            if (hasDiscover && seerrPerson != null) {
+                { onDiscoverClick(seerrPerson) }
+            } else null,
     )
 }
 
+/** @param onDiscoverClick Null if Discover can't show more of this person. */
 @Composable
-private fun PersonScreenLayout(state: PersonState, onAction: (PersonAction) -> Unit) {
+private fun PersonScreenLayout(
+    state: PersonState,
+    onAction: (PersonAction) -> Unit,
+    onDiscoverClick: (() -> Unit)?,
+) {
     val safePadding = rememberSafePadding()
     val windowSizeClass = currentWindowAdaptiveInfo().windowSizeClass
 
@@ -135,6 +160,17 @@ private fun PersonScreenLayout(state: PersonState, onAction: (PersonAction) -> U
                 }
 
                 Spacer(Modifier.height(MaterialTheme.spacings.default))
+
+                if (onDiscoverClick != null) {
+                    SeerrButton(
+                        text = stringResource(SeerrR.string.seerr_person_discover),
+                        onClick = onDiscoverClick,
+                        modifier = Modifier.padding(itemsPadding).widthIn(max = 480.dp),
+                        icon = SettingsR.drawable.ic_compass,
+                        isPrimary = false,
+                    )
+                    Spacer(Modifier.height(MaterialTheme.spacings.default))
+                }
 
                 Column(verticalArrangement = Arrangement.spacedBy(MaterialTheme.spacings.default)) {
                     if (state.starredInMovies.isNotEmpty()) {
@@ -221,6 +257,7 @@ private fun PersonScreenLayoutPreview() {
         PersonScreenLayout(
             state = PersonState(person = dummyPersonDetail, starredInMovies = dummyMovies),
             onAction = {},
+            onDiscoverClick = {},
         )
     }
 }
