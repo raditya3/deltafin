@@ -1,27 +1,22 @@
 package dev.jdtech.jellyfin.utils
 
-import android.graphics.Bitmap
 import android.view.View
 import android.view.ViewGroup
 import android.widget.ImageView
 import androidx.media3.common.Player
 import androidx.media3.ui.TimeBar
-import coil3.load
-import coil3.request.crossfade
-import coil3.request.transformations
-import coil3.transform.RoundedCornersTransformation
 import dev.jdtech.jellyfin.player.core.domain.models.Trickplay
-import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.CoroutineScope
 import timber.log.Timber
 
 class PreviewScrubListener(
     private val scrubbingPreview: ImageView,
     private val timeBarView: View,
     private val player: Player,
+    scope: CoroutineScope,
 ) : TimeBar.OnScrubListener {
     var currentTrickplay: Trickplay? = null
-    private val roundedCorners = RoundedCornersTransformation(10f)
-    private var currentBitMap: Bitmap? = null
+    private val preview = TrickplayPreview(scrubbingPreview, scope)
 
     override fun onScrubStart(timeBar: TimeBar, position: Long) {
         Timber.d("Scrubbing started at $position")
@@ -39,7 +34,6 @@ class PreviewScrubListener(
 
         try {
             val trickplay = currentTrickplay ?: return
-            val image = trickplay.images[position.div(trickplay.interval).toInt()]
 
             val parent = scrubbingPreview.parent as ViewGroup
 
@@ -61,14 +55,7 @@ class PreviewScrubListener(
 
             scrubbingPreview.x = layoutX
 
-            if (currentBitMap != image) {
-                scrubbingPreview.load(image) {
-                    coroutineContext(Dispatchers.Main.immediate)
-                    crossfade(false)
-                    transformations(roundedCorners)
-                }
-                currentBitMap = image
-            }
+            preview.show(trickplay, position)
         } catch (e: Exception) {
             scrubbingPreview.visibility = View.GONE
             Timber.e(e)

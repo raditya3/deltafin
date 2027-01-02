@@ -8,6 +8,7 @@ recommendation with large images, for example, must not make a slow connection u
 
 ## Who it is for
 
+- People with a budget phone of ₹15,000 to ₹20,000. An expensive one may not hide that something is slow.
 - People in remote areas, where the internet is slow or missing, and where the battery may have to last.
 - People with little time and attention.
 - People who look for something new, but don't know yet what they want to watch.
@@ -36,7 +37,25 @@ doesn't have into the home screen or the library.
 - Do work in the background only if the user benefits from it. Bundle it, let Android schedule it, and
   follow the settings for battery, Wi-Fi and mobile data. Don't ask a server again and again.
 
-## 2. Clean screens and few taps
+## 2. Runs well on a budget phone
+
+The reference is a phone that costs ₹15,000 to ₹20,000 in India: 4 GB of memory, 8 cores of which 2 are fast
+(such as the Dimensity 6300), an HD+ screen (720 x 1600) and 128 GB of storage.
+
+| What | Limit on the reference |
+|---|---|
+| Start, with the app closed before | The first screen within 2 seconds |
+| Scrolling and animations | At most 5% slow frames, none that takes longer than 0.7 seconds |
+| Memory (PSS) while browsing and playing | At most 300 MB, and it doesn't grow with the length of a video or list |
+
+- Keep in memory only what is on the screen or comes next. Decode images when they are shown, in the size they
+  are shown.
+- Never read files, use the database or decode images on the main thread.
+- Use the video and audio decoders of the phone. Decoding in software is slow and uses a lot of battery.
+- Texts and buttons fit on the small screen, also with a larger font.
+- Measure it on the budget phone emulator before and after a change, because a fast phone hides it.
+
+## 3. Clean screens and few taps
 
 - Every screen has one main action, which is easy to see and reach.
 - Something on the home screen plays within 2 taps of opening the app.
@@ -50,7 +69,7 @@ doesn't have into the home screen or the library.
 - Add a setting only if no default suits most people.
 - Use short, simple texts. An error says what happened and what to do next.
 
-## 3. Discovery recommends what to watch
+## 4. Discovery recommends what to watch
 
 This is about the discovery tab.
 
@@ -61,7 +80,7 @@ This is about the discovery tab.
   isn't obvious.
 - Never end with an empty screen. Offer something else when there are no results.
 
-## 4. Seamless between discovery and what the user has
+## 5. Seamless between discovery and what the user has
 
 The tabs are separate, but going from one to the other takes no effort.
 
@@ -82,6 +101,7 @@ for both, with presses on the remote instead of taps.
 ## Check before a feature is done
 
 - [ ] Tried on a slow connection, without one, and with one that is lost halfway
+- [ ] Within the limits of a budget phone: start, scrolling and memory, and nothing is cut off on the small screen
 - [ ] No needless background work or loading
 - [ ] The number of taps to the goal is known, and can't be lower without losing something
 - [ ] In discovery: someone without a title in mind finds something to watch

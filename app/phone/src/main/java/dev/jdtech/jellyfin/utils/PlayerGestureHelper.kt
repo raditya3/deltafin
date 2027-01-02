@@ -2,7 +2,6 @@ package dev.jdtech.jellyfin.utils
 
 import android.annotation.SuppressLint
 import android.content.res.Resources
-import android.graphics.Bitmap
 import android.media.AudioManager
 import android.os.Build
 import android.os.SystemClock
@@ -19,12 +18,9 @@ import android.view.animation.AccelerateInterpolator
 import android.view.animation.DecelerateInterpolator
 import android.widget.ImageView
 import androidx.core.view.isVisible
+import androidx.lifecycle.lifecycleScope
 import androidx.media3.ui.AspectRatioFrameLayout
 import androidx.media3.ui.PlayerView
-import coil3.load
-import coil3.request.crossfade
-import coil3.request.transformations
-import coil3.transform.RoundedCornersTransformation
 import dev.jdtech.jellyfin.PlayerActivity
 import dev.jdtech.jellyfin.core.Constants
 import dev.jdtech.jellyfin.isControlsLocked
@@ -32,7 +28,6 @@ import dev.jdtech.jellyfin.player.core.domain.models.PlayerChapter
 import dev.jdtech.jellyfin.player.core.domain.models.Trickplay
 import dev.jdtech.jellyfin.settings.domain.AppPreferences
 import kotlin.math.abs
-import kotlinx.coroutines.Dispatchers
 import timber.log.Timber
 
 class PlayerGestureHelper(
@@ -69,8 +64,8 @@ class PlayerGestureHelper(
     private val screenHeight = Resources.getSystem().displayMetrics.heightPixels
 
     var currentTrickplay: Trickplay? = null
-    private val trickplayRoundedCorners = RoundedCornersTransformation(10f)
-    private var currentTrickplayBitmap: Bitmap? = null
+    private val trickplayPreview =
+        TrickplayPreview(activity.binding.progressScrubberTrickplay, activity.lifecycleScope)
 
     private var currentNumberOfPointers: Int = 0
 
@@ -545,22 +540,7 @@ class PlayerGestureHelper(
     }
 
     fun updateTrickplayImage(position: Long) {
-        try {
-            val trickplay = currentTrickplay ?: return
-            val bitmap = trickplay.images[position.div(trickplay.interval).toInt()]
-
-            if (currentTrickplayBitmap != bitmap) {
-                activity.binding.progressScrubberTrickplay.load(bitmap) {
-                    coroutineContext(Dispatchers.Main.immediate)
-                    crossfade(false)
-                    transformations(trickplayRoundedCorners)
-                }
-                currentTrickplayBitmap = bitmap
-            }
-        } catch (e: Exception) {
-            activity.binding.progressScrubberTrickplay.visibility = View.GONE
-            Timber.d(e)
-        }
+        trickplayPreview.show(currentTrickplay ?: return, position)
     }
 
     init {

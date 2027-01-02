@@ -1,8 +1,6 @@
 package dev.jdtech.jellyfin.player.local.presentation
 
 import android.app.Application
-import android.graphics.Bitmap
-import android.graphics.BitmapFactory
 import android.os.SystemClock
 import android.widget.Toast
 import androidx.annotation.StringRes
@@ -45,7 +43,6 @@ import dev.jdtech.jellyfin.settings.domain.Constants
 import java.io.IOException
 import java.util.UUID
 import javax.inject.Inject
-import kotlin.math.ceil
 import kotlinx.coroutines.DelicateCoroutinesApi
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.GlobalScope
@@ -59,7 +56,6 @@ import kotlinx.coroutines.flow.receiveAsFlow
 import kotlinx.coroutines.flow.stateIn
 import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.launch
-import kotlinx.coroutines.withContext
 import org.jellyfin.sdk.model.api.BaseItemKind
 import timber.log.Timber
 
@@ -676,42 +672,13 @@ constructor(
         val trickplayInfo = item.trickplayInfo ?: return
         Timber.d("Trickplay Resolution: ${trickplayInfo.width}")
 
-        withContext(Dispatchers.Default) {
-            val maxIndex =
-                ceil(
-                        trickplayInfo.thumbnailCount
-                            .toDouble()
-                            .div(trickplayInfo.tileWidth * trickplayInfo.tileHeight),
-                    )
-                    .toInt()
-            val bitmaps = mutableListOf<Bitmap>()
-
-            for (i in 0..maxIndex) {
-                repository.getTrickplayData(item.itemId, trickplayInfo.width, i)?.let { byteArray ->
-                    val fullBitmap = BitmapFactory.decodeByteArray(byteArray, 0, byteArray.size)
-                    for (offsetY in
-                        0..<trickplayInfo.height * trickplayInfo.tileHeight step
-                            trickplayInfo.height) {
-                        for (offsetX in
-                            0..<trickplayInfo.width * trickplayInfo.tileWidth step
-                                trickplayInfo.width) {
-                            val bitmap =
-                                Bitmap.createBitmap(
-                                    fullBitmap,
-                                    offsetX,
-                                    offsetY,
-                                    trickplayInfo.width,
-                                    trickplayInfo.height,
-                                )
-                            bitmaps.add(bitmap)
-                        }
-                    }
-                }
+        val imagesPerSheet = trickplayInfo.tileWidth * trickplayInfo.tileHeight
+        val sheetCount = (trickplayInfo.thumbnailCount + imagesPerSheet - 1) / imagesPerSheet
+        val sheets =
+            (0..<sheetCount).map {
+                repository.getTrickplayData(item.itemId, trickplayInfo.width, it)
             }
-            _uiState.update {
-                it.copy(currentTrickplay = Trickplay(trickplayInfo.interval, bitmaps))
-            }
-        }
+        _uiState.update { it.copy(currentTrickplay = Trickplay.create(trickplayInfo, sheets)) }
     }
 
     fun skipSegment(segment: FindroidSegment) {

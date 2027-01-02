@@ -339,7 +339,8 @@ class PlayerActivity : BasePlayerActivity() {
 
         if (appPreferences.getValue(appPreferences.playerTrickplay)) {
             val imagePreview = binding.playerView.findViewById<ImageView>(R.id.image_preview)
-            previewScrubListener = PreviewScrubListener(imagePreview, timeBar, viewModel.player)
+            previewScrubListener =
+                PreviewScrubListener(imagePreview, timeBar, viewModel.player, lifecycleScope)
 
             timeBar.addListener(previewScrubListener!!)
         }

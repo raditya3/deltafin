@@ -21,16 +21,28 @@ wait_for() { local n=$1; shift; for _ in $(seq "$n"); do "$@" && return; sleep 1
 booted() { [ "$(adb shell getprop sys.boot_completed 2>/dev/null | tr -d '\r')" = 1 ]; }
 
 # Starts the emulator if it isn't running. Another device than the first S26: AVD=name use_emulator
+# As a phone of 15,000 to 20,000 rupees, see docs/principles.md: BUDGET=1 use_emulator
 use_emulator() {
     SERIAL=$EMULATOR; echo "$SERIAL" >"$OUT/serial"
     booted || {
         local avd=${AVD:-$("$SDK/emulator/emulator" -list-avds | tr -d '\r' | grep -m1 S26)}
+        # Without the snapshot, because it keeps the memory and cores it was made with
         nohup "$SDK/emulator/emulator" -avd "${avd:?no S26 emulator found, set AVD}" -port "${EMULATOR#emulator-}" -no-snapshot-save \
+            ${BUDGET:+-no-snapshot-load -memory 4096 -cores 2} \
             -no-boot-anim -no-audio >"$OUT/emulator.log" 2>&1 &
         wait_for 90 booted || { echo "the emulator doesn't start, see $OUT/emulator.log"; return 1; }
     }
+    budget "${BUDGET:+on}" || return
     # An earlier test may have left it offline
     wifi on && echo "emulator is ready"
+}
+# The screen of a budget phone. Only for the emulator
+budget() {
+    is_phone && { echo "only on the emulator"; return 1; }
+    [ "$1" = on ] || { adb shell "wm size reset; wm density reset"; return; }
+    adb shell "wm size 720x1600; wm density 280"
+    local kb; kb=$(adb shell grep MemTotal /proc/meminfo | tr -dc 0-9)
+    [ "$kb" -lt 4300000 ] || { echo "it has too much memory, run stop_emulator first"; return 1; }
 }
 wifi_connected() { adb shell cmd wifi status | grep -q "^Wifi is connected"; }
 # wifi off also turns off mobile data, so that the device is offline. Only for the emulator
@@ -137,4 +149,19 @@ log_in() {
 
 downloads() { adb shell ls -l /sdcard/Android/data/$APP/files/downloads 2>/dev/null; }
 playing() { adb shell dumpsys media_session | grep -A25 "$APP" | grep -om1 'state=PLAYING([0-9]*), position=[0-9]*'; }
+# Closes the app and opens it 5 times. Milliseconds until the first picture, the middle one counts
+start_time() {
+    for _ in 1 2 3 4 5; do
+        close_app; sleep 2
+        adb shell am start --user 0 -W -n $APP/dev.jdtech.jellyfin.MainActivity | tr -d '\r' | sed -n 's/^TotalTime: //p'
+        sleep 2
+    done | sort -n | tr '\n' ' '; echo
+}
+# In KB: all memory of the app, and the images and other data outside of Java in "Native Heap"
+memory() { adb shell dumpsys meminfo $APP | grep -E '^ +(Java Heap|Native Heap|Graphics|TOTAL PSS):'; }
+# The frames since the last time it was called, for example after scrolling
+smooth() {
+    adb shell dumpsys gfxinfo $APP | grep -E '^(Total frames|Janky frames:|9[059]th percentile|Number Frozen)'
+    adb shell dumpsys gfxinfo $APP reset >/dev/null
+}
 crashes() { echo "crashes: $(adb logcat -d -b crash | grep -c "Process: $APP")"; }
