@@ -26,6 +26,9 @@ class TestServer : Closeable {
     private val json = Json { encodeDefaults = false }
 
     val items = ConcurrentHashMap<UUID, BaseItemDto>()
+
+    /** The answer to every request for a list of items. */
+    @Volatile var itemList: List<BaseItemDto>? = null
     val segments = ConcurrentHashMap<UUID, List<MediaSegmentDto>>()
     @Volatile var video = ByteArray(0)
     @Volatile var version = "12.0.0"
@@ -83,6 +86,7 @@ class TestServer : Closeable {
                 val found = segments[id].orEmpty()
                 json(MediaSegmentDtoQueryResult(found, found.size, 0))
             }
+            lowercasePath == "/items" -> itemList?.let { items(*it.toTypedArray()) } ?: notFound()
             lowercasePath == "/users/me" -> json(createUserDto())
             lowercasePath.endsWith("/playbackinfo") -> {
                 val body = request.body?.utf8().orEmpty()

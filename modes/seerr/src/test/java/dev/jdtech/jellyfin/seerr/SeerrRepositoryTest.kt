@@ -537,30 +537,20 @@ class SeerrRepositoryTest {
     private fun actor(id: Long, name: String = "Actor $id", type: PersonKind = PersonKind.ACTOR) =
         BaseItemPerson(id = UUID(7, id), name = name, type = type, primaryImageTag = "tag")
 
-    /** Every actor has the same number at TMDB as in Jellyfin, except for the unknown one. */
-    private fun setWatched(vararg movies: List<BaseItemPerson>, unknown: Long = 0) {
-        environment.server.overrides["/Items"] = {
-            val url = environment.server.requests.last().url
-            val id = url.pathSegments.last().takeIf { it.length >= 32 }?.takeLast(12)?.toLong(16)
-            when (id) {
-                null ->
-                    environment.server.items(
-                        *movies
-                            .mapIndexed { index, people ->
-                                ServerItems.movie(UUID(8, index.toLong())).copy(people = people)
-                            }
-                            .toTypedArray(),
+    /** Every actor has the same number at TMDB as in Jellyfin, except for the [unknown] one. */
+    private fun setWatched(vararg movies: List<BaseItemPerson>, unknown: BaseItemPerson) {
+        environment.server.itemList = movies.mapIndexed { index, people ->
+            ServerItems.movie(UUID(8, index.toLong())).copy(people = people)
+        }
+        movies.toList().flatten().forEach { person ->
+            val tmdbId = "${person.id.leastSignificantBits}"
+            environment.server.items[person.id] =
+                ServerItems.movie(person.id)
+                    .copy(
+                        type = BaseItemKind.PERSON,
+                        providerIds =
+                            if (person == unknown) emptyMap() else mapOf("Tmdb" to tmdbId),
                     )
-                else ->
-                    environment.server.json(
-                        ServerItems.movie(UUID(7, id))
-                            .copy(
-                                type = BaseItemKind.PERSON,
-                                providerIds =
-                                    if (id == unknown) emptyMap() else mapOf("Tmdb" to "$id"),
-                            ),
-                    )
-            }
         }
     }
 
@@ -570,7 +560,7 @@ class SeerrRepositoryTest {
         setWatched(
             listOf(director, actor(1), actor(2), actor(4)),
             listOf(director, actor(3), actor(2)),
-            unknown = 4,
+            unknown = actor(4),
         )
 
         val actors = repository.getWatchedActors()
