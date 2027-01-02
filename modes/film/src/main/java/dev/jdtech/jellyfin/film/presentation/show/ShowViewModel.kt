@@ -49,6 +49,7 @@ constructor(private val repository: JellyfinRepository, private val localFallbac
                         actors = actors,
                         director = director,
                         writers = writers,
+                        error = null,
                     ),
                 )
             } catch (e: Exception) {

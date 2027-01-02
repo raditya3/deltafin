@@ -65,7 +65,8 @@ If you change a flow, change its row and its tests as well.
 | Downloads have stopped | A notification opens the app, which continues them | `DownloadSchedulerTest` |
 | Storage is full | Doesn't start, or stops with an error and keeps some space free | `DownloadFlowTest`, `ResumableFileDownloaderTest` |
 | Server refuses the file, or the login has expired | Shows an error, and can be retried | `DownloadFlowTest`, `ResumableFileDownloaderTest` |
-| Delete a download | Removes the files, and the show with its last episode | `DownloadFlowTest`, `DownloaderViewModelTest` |
+| Delete a download | Removes the files, and the show with its last episode. Asks first, with the name and size | `DownloadFlowTest`, `DownloaderViewModelTest` |
+| Delete the downloads of a show or season | The Downloads tab has a button on every title, and a show or season has one when something is on the device. All episodes are selected, which can be changed to the watched ones or single ones, and the button says how much is deleted. Also removes what is still in the queue. Works without a connection | `StoredDownloadsTest`, `DeleteDownloadsViewModelTest` |
 | Files are left over | Removed when no download needs them. Other files are never touched | `DownloadCleanerTest`, `DownloadFlowTest` |
 | Malicious server | Ids that would leave the download directory are rejected | `DownloadStorageTest`, `DownloadFlowTest` |
 
@@ -89,7 +90,7 @@ If you change a flow, change its row and its tests as well.
 |---|---|---|
 | Offline mode | Lists and searches the downloads, and finds the next episode | `JellyfinRepositoryTest` |
 | Continue watching without a connection | The home screen lists the downloads that were started, also when offline mode is off | `FilmViewModelsTest`, `JellyfinRepositoryTest` |
-| Watch without a connection | The position is kept, and sent once when the server is back | `JellyfinRepositoryTest`, `SyncWorkerTest` |
+| Watch without a connection | The position is kept, and sent once when the server is back, also if the download was deleted before | `JellyfinRepositoryTest`, `SyncWorkerTest`, `StoredDownloadsTest` |
 
 ## Settings
 

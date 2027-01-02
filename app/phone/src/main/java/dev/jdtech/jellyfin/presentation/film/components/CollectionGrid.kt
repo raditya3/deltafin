@@ -1,6 +1,7 @@
 package dev.jdtech.jellyfin.presentation.film.components
 
 import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.padding
@@ -15,6 +16,7 @@ import androidx.compose.ui.unit.dp
 import dev.jdtech.jellyfin.film.presentation.collection.CollectionAction
 import dev.jdtech.jellyfin.models.CollectionSection
 import dev.jdtech.jellyfin.models.FindroidEpisode
+import dev.jdtech.jellyfin.models.FindroidItem
 import dev.jdtech.jellyfin.presentation.theme.spacings
 import dev.jdtech.jellyfin.presentation.utils.GridCellsAdaptiveWithMinColumns
 
@@ -23,6 +25,7 @@ fun CollectionGrid(
     sections: List<CollectionSection>,
     innerPadding: PaddingValues,
     onAction: (CollectionAction) -> Unit,
+    onDeleteDownloadsClick: ((FindroidItem) -> Unit)? = null,
 ) {
     LazyVerticalGrid(
         columns = GridCellsAdaptiveWithMinColumns(minSize = 160.dp, minColumns = 2),
@@ -47,13 +50,16 @@ fun CollectionGrid(
                 }
             }
             items(items = section.items, key = { it.id }) { item ->
-                ItemCard(
-                    item = item,
-                    direction =
-                        if (item is FindroidEpisode) Direction.HORIZONTAL else Direction.VERTICAL,
-                    onClick = { onAction(CollectionAction.OnItemClick(item)) },
-                    modifier = Modifier.animateItem(),
-                )
+                Box(modifier = Modifier.animateItem()) {
+                    ItemCard(
+                        item = item,
+                        direction =
+                            if (item is FindroidEpisode) Direction.HORIZONTAL
+                            else Direction.VERTICAL,
+                        onClick = { onAction(CollectionAction.OnItemClick(item)) },
+                    )
+                    onDeleteDownloadsClick?.let { DeleteDownloadsButton(onClick = { it(item) }) }
+                }
             }
         }
     }
