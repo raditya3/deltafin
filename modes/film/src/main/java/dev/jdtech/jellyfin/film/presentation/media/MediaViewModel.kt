@@ -19,7 +19,7 @@ class MediaViewModel @Inject constructor(private val repository: JellyfinReposit
             _state.emit(_state.value.copy(isLoading = true, error = null))
             try {
                 val libraries = repository.getLibraries()
-                _state.emit(_state.value.copy(libraries = libraries))
+                _state.emit(_state.value.copy(libraries = libraries, isLoaded = true))
             } catch (e: Exception) {
                 _state.emit(_state.value.copy(error = e))
             }

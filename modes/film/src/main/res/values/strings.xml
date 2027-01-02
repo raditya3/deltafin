@@ -8,4 +8,8 @@
     <string name="search_no_results_hint">Check the spelling, or try another title</string>
     <string name="search_in_discover">Search in Discover</string>
     <string name="search_error">Your library couldn\'t be searched. Check your connection and try again</string>
+    <string name="home_loading">Loading from your server…</string>
+    <string name="home_error">Couldn\'t load everything from your server. Check your connection, or watch what you have downloaded</string>
+    <string name="home_open_downloads">Open downloads</string>
+    <string name="libraries_empty">Your account has no libraries on this server. Ask the owner of the server to share some</string>
 </resources>

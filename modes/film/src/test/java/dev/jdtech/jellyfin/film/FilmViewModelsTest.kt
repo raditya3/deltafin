@@ -35,6 +35,7 @@ import dev.jdtech.jellyfin.models.toFindroidMovieDto
 import dev.jdtech.jellyfin.repository.JellyfinRepository
 import dev.jdtech.jellyfin.repository.JellyfinRepositoryOfflineImpl
 import dev.jdtech.jellyfin.repository.LocalFallback
+import dev.jdtech.jellyfin.repository.PlaybackStops
 import dev.jdtech.jellyfin.testing.MainDispatcherRule
 import dev.jdtech.jellyfin.testing.TestEnvironment
 import dev.jdtech.jellyfin.testing.TestItems
@@ -84,11 +85,13 @@ class FilmViewModelsTest {
         var suggestionsAnswer = CompletableDeferred(Unit)
         var resumeAnswer = CompletableDeferred(Unit)
         var searchItems = mixedItems
+        var position = 0L
         val calls = mutableListOf<String>()
 
         private fun <T> load(value: T): T = error?.let { throw it } ?: value
 
-        override suspend fun getMovie(itemId: UUID) = load(TestItems.movie(itemId))
+        override suspend fun getMovie(itemId: UUID) =
+            load(TestItems.movie(itemId, playbackPositionTicks = position))
 
         override suspend fun getEpisode(itemId: UUID) = load(TestItems.episode(itemId))
 
@@ -204,12 +207,15 @@ class FilmViewModelsTest {
         withTimeout(5000) { first { condition(it) } }
     }
 
+    private val playbackStops = PlaybackStops()
+
     private fun movieViewModel() =
         MovieViewModel(
             repository,
             localFallback,
             environment.preferences,
             VideoMetadataParser,
+            playbackStops,
         )
 
     private fun homeViewModel() =
@@ -226,7 +232,21 @@ class FilmViewModelsTest {
             localFallback,
             environment.preferences,
             VideoMetadataParser,
+            playbackStops,
         )
+
+    @Test
+    fun `shows the new position after the player was closed`() {
+        val movie = movieViewModel().apply { loadMovie(TestItems.MOVIE_ID) }
+        movie.state.waitFor { it.movie != null }
+
+        repository.position = 500
+        playbackStops.report(TestItems.EPISODE_ID)
+        assertEquals(0L, movie.state.value.movie!!.playbackPositionTicks)
+
+        playbackStops.report(TestItems.MOVIE_ID)
+        movie.state.waitFor { it.movie!!.playbackPositionTicks == 500L }
+    }
 
     @Test
     fun `shows a movie, episode, season and show`() {
@@ -319,12 +339,15 @@ class FilmViewModelsTest {
         assertSame(error, downloads.state.waitFor { it.error != null }.error)
         val media = MediaViewModel(repository).apply { loadData() }
         assertSame(error, media.state.waitFor { it.error != null }.error)
+        // Nobody knows yet if there are libraries
+        assertFalse(media.state.value.isLoaded)
 
         repository.error = null
         media.onAction(MediaAction.OnRetryClick)
 
         assertNull(media.state.value.error)
         assertEquals("Movies", media.state.value.libraries.single().name)
+        assertTrue(media.state.value.isLoaded)
     }
 
     @Test

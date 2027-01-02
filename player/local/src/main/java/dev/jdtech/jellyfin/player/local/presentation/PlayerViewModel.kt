@@ -40,6 +40,7 @@ import dev.jdtech.jellyfin.player.local.data.PiecesDataSource
 import dev.jdtech.jellyfin.player.local.data.PiecesMediaSourceFactory
 import dev.jdtech.jellyfin.player.local.domain.PlaylistManager
 import dev.jdtech.jellyfin.repository.JellyfinRepository
+import dev.jdtech.jellyfin.repository.PlaybackStops
 import dev.jdtech.jellyfin.settings.domain.AppPreferences
 import dev.jdtech.jellyfin.settings.domain.Constants
 import java.io.IOException
@@ -72,6 +73,7 @@ constructor(
     private val repository: JellyfinRepository,
     private val appPreferences: AppPreferences,
     private val database: ServerDatabaseDao,
+    private val playbackStops: PlaybackStops,
     private val savedStateHandle: SavedStateHandle,
 ) : ViewModel(), Player.Listener {
     val player: ExoPlayer
@@ -319,6 +321,7 @@ constructor(
                         position.times(10000),
                         position.div(duration.toFloat()).times(100).toInt(),
                     )
+                    playbackStops.report(UUID.fromString(mediaId))
                 }
             } catch (e: Exception) {
                 Timber.e(e)

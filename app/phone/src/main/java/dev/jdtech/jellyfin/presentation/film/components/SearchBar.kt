@@ -110,7 +110,7 @@ fun FilmSearchBar(
                         ) {
                             Icon(
                                 painter = painterResource(CoreR.drawable.ic_arrow_left),
-                                contentDescription = null,
+                                contentDescription = stringResource(CoreR.string.navigate_back),
                             )
                         }
                     } else {
@@ -128,7 +128,7 @@ fun FilmSearchBar(
                     IconButton(onClick = { textFieldState.clearText() }) {
                         Icon(
                             painter = painterResource(CoreR.drawable.ic_x),
-                            contentDescription = null,
+                            contentDescription = stringResource(CoreR.string.clear_text),
                         )
                     }
                 }

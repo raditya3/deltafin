@@ -26,7 +26,9 @@ import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import dev.jdtech.jellyfin.core.R as CoreR
 import dev.jdtech.jellyfin.core.presentation.downloader.DeleteDownloadsAction
 import dev.jdtech.jellyfin.core.presentation.downloader.DeleteDownloadsViewModel
+import dev.jdtech.jellyfin.core.presentation.downloader.DownloadSummariesViewModel
 import dev.jdtech.jellyfin.core.presentation.dummy.dummyMovies
+import dev.jdtech.jellyfin.download.DownloadSummary
 import dev.jdtech.jellyfin.film.presentation.collection.CollectionAction
 import dev.jdtech.jellyfin.film.presentation.collection.CollectionState
 import dev.jdtech.jellyfin.film.presentation.downloads.DownloadsViewModel
@@ -35,23 +37,29 @@ import dev.jdtech.jellyfin.models.FindroidItem
 import dev.jdtech.jellyfin.models.UiText
 import dev.jdtech.jellyfin.presentation.film.components.CollectionGrid
 import dev.jdtech.jellyfin.presentation.film.components.DeleteDownloads
+import dev.jdtech.jellyfin.presentation.film.components.DownloadSummaryText
 import dev.jdtech.jellyfin.presentation.theme.FindroidTheme
 import dev.jdtech.jellyfin.utils.ObserveAsEvents
+import java.util.UUID
 
 @Composable
 fun DownloadsScreen(
     onItemClick: (item: FindroidItem) -> Unit,
     viewModel: DownloadsViewModel = hiltViewModel(),
+    summariesViewModel: DownloadSummariesViewModel = hiltViewModel(),
     deleteViewModel: DeleteDownloadsViewModel = hiltViewModel(),
 ) {
     val state by viewModel.state.collectAsStateWithLifecycle()
     val deleteState by deleteViewModel.state.collectAsStateWithLifecycle()
+
+    val summaries by summariesViewModel.state.collectAsStateWithLifecycle()
 
     LaunchedEffect(true) { viewModel.loadItems() }
     ObserveAsEvents(deleteViewModel.events) { viewModel.loadItems() }
 
     DownloadsScreenLayout(
         state = state,
+        summaries = summaries,
         onAction = { action ->
             when (action) {
                 is CollectionAction.OnItemClick -> onItemClick(action.item)
@@ -70,6 +78,7 @@ fun DownloadsScreen(
 private fun DownloadsScreenLayout(
     state: CollectionState,
     onAction: (CollectionAction) -> Unit,
+    summaries: Map<UUID, DownloadSummary> = emptyMap(),
     onDeleteClick: (FindroidItem) -> Unit = {},
 ) {
     val scrollBehavior = TopAppBarDefaults.pinnedScrollBehavior()
@@ -102,6 +111,7 @@ private fun DownloadsScreenLayout(
             sections = state.sections,
             innerPadding = innerPadding,
             onAction = onAction,
+            itemFooter = { item -> summaries[item.id]?.let { DownloadSummaryText(it) } },
             onDeleteDownloadsClick = onDeleteClick,
         )
     }

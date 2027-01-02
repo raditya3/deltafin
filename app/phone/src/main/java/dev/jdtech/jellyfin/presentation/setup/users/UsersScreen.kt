@@ -117,7 +117,7 @@ private fun UsersScreenLayout(
             Spacer(modifier = Modifier.height(24.dp))
             if (state.users.isEmpty() && state.publicUsers.isEmpty()) {
                 Text(
-                    text = stringResource(SetupR.string.users_no_users),
+                    text = stringResource(SetupR.string.users_log_in),
                     style = MaterialTheme.typography.bodyMedium,
                 )
                 Spacer(modifier = Modifier.weight(1f))
@@ -157,7 +157,7 @@ private fun UsersScreenLayout(
             ) {
                 Icon(
                     painter = painterResource(CoreR.drawable.ic_arrow_left),
-                    contentDescription = null,
+                    contentDescription = stringResource(CoreR.string.navigate_back),
                 )
             }
         }
@@ -165,12 +165,24 @@ private fun UsersScreenLayout(
             onClick = { onAction(UsersAction.OnChangeServerClick) },
             modifier = Modifier.align(Alignment.TopEnd).padding(end = 8.dp),
         ) {
-            Icon(painter = painterResource(CoreR.drawable.ic_server), contentDescription = null)
+            Icon(
+                painter = painterResource(CoreR.drawable.ic_server),
+                contentDescription = stringResource(CoreR.string.manage_servers),
+            )
         }
         ExtendedFloatingActionButton(
             onClick = { onAction(UsersAction.OnAddClick) },
             icon = { Icon(painterResource(CoreR.drawable.ic_plus), contentDescription = null) },
-            text = { Text(text = stringResource(SetupR.string.users_btn_add_user)) },
+            text = {
+                val hasUsers = state.users.isNotEmpty() || state.publicUsers.isNotEmpty()
+                Text(
+                    text =
+                        stringResource(
+                            if (hasUsers) SetupR.string.users_btn_add_user
+                            else SetupR.string.login_btn_login,
+                        ),
+                )
+            },
             modifier = Modifier.align(Alignment.BottomEnd).padding(24.dp),
         )
 

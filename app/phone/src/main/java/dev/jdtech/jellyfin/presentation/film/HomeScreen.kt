@@ -41,6 +41,7 @@ import dev.jdtech.jellyfin.models.FindroidItem
 import dev.jdtech.jellyfin.presentation.components.ErrorDialog
 import dev.jdtech.jellyfin.presentation.film.components.HomeCarousel
 import dev.jdtech.jellyfin.presentation.film.components.HomeHeader
+import dev.jdtech.jellyfin.presentation.film.components.HomeMessage
 import dev.jdtech.jellyfin.presentation.film.components.HomeSection
 import dev.jdtech.jellyfin.presentation.film.components.HomeView
 import dev.jdtech.jellyfin.presentation.film.components.ServerSelectionBottomSheet
@@ -56,6 +57,7 @@ fun HomeScreen(
     onSearchClick: () -> Unit,
     onSettingsClick: () -> Unit,
     onManageServers: () -> Unit,
+    onDownloadsClick: () -> Unit,
     onItemClick: (item: FindroidItem) -> Unit,
     viewModel: HomeViewModel = hiltViewModel(),
 ) {
@@ -72,6 +74,7 @@ fun HomeScreen(
                 is HomeAction.OnSearchClick -> onSearchClick()
                 is HomeAction.OnSettingsClick -> onSettingsClick()
                 is HomeAction.OnManageServers -> onManageServers()
+                is HomeAction.OnDownloadsClick -> onDownloadsClick()
                 else -> Unit
             }
             viewModel.onAction(action)
@@ -113,6 +116,21 @@ private fun HomeScreenLayout(state: HomeState, onAction: (HomeAction) -> Unit) {
                 contentPadding = PaddingValues(top = contentPaddingTop, bottom = paddingBottom),
                 verticalArrangement = Arrangement.spacedBy(MaterialTheme.spacings.medium),
             ) {
+                // Everything that only the server knows is missing
+                if (
+                    (state.isLoading || state.error != null) &&
+                        state.suggestionsSection == null &&
+                        state.views.isEmpty()
+                ) {
+                    item(key = "message") {
+                        HomeMessage(
+                            isLoading = state.isLoading,
+                            hasError = state.error != null,
+                            onAction = onAction,
+                            modifier = Modifier.padding(itemsPadding),
+                        )
+                    }
+                }
                 state.suggestionsSection?.let { section ->
                     item(key = section.id) {
                         HomeCarousel(

@@ -478,6 +478,7 @@ private fun EntryProviderScope<NavKey>.mainEntries(
                     navigator.navigate(SettingsRoute(indexes = listOf(CoreR.string.title_settings)))
                 },
             onManageServers = dropUnlessResumed { navigator.navigate(ServersRoute) },
+            onDownloadsClick = dropUnlessResumed { navigator.navigate(DownloadsRoute) },
             onItemClick = resumedAction { item -> navigateToItem(navigator, item) },
         )
     }

@@ -164,7 +164,7 @@ private fun LoginScreenLayout(
                             painter =
                                 if (passwordVisible) painterResource(CoreR.drawable.ic_eye_off)
                                 else painterResource(CoreR.drawable.ic_eye),
-                            contentDescription = null,
+                            contentDescription = stringResource(CoreR.string.show_password),
                         )
                     }
                 },
@@ -246,13 +246,19 @@ private fun LoginScreenLayout(
             onClick = { onAction(LoginAction.OnBackClick) },
             modifier = Modifier.padding(start = 8.dp),
         ) {
-            Icon(painter = painterResource(CoreR.drawable.ic_arrow_left), contentDescription = null)
+            Icon(
+                painter = painterResource(CoreR.drawable.ic_arrow_left),
+                contentDescription = stringResource(CoreR.string.navigate_back),
+            )
         }
         IconButton(
             onClick = { onAction(LoginAction.OnChangeServerClick) },
             modifier = Modifier.align(Alignment.TopEnd).padding(end = 8.dp),
         ) {
-            Icon(painter = painterResource(CoreR.drawable.ic_server), contentDescription = null)
+            Icon(
+                painter = painterResource(CoreR.drawable.ic_server),
+                contentDescription = stringResource(CoreR.string.manage_servers),
+            )
         }
     }
 }

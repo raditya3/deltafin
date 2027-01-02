@@ -25,6 +25,7 @@ fun CollectionGrid(
     sections: List<CollectionSection>,
     innerPadding: PaddingValues,
     onAction: (CollectionAction) -> Unit,
+    itemFooter: @Composable (FindroidItem) -> Unit = {},
     onDeleteDownloadsClick: ((FindroidItem) -> Unit)? = null,
 ) {
     LazyVerticalGrid(
@@ -57,6 +58,7 @@ fun CollectionGrid(
                             if (item is FindroidEpisode) Direction.HORIZONTAL
                             else Direction.VERTICAL,
                         onClick = { onAction(CollectionAction.OnItemClick(item)) },
+                        footer = { itemFooter(item) },
                     )
                     onDeleteDownloadsClick?.let { DeleteDownloadsButton(onClick = { it(item) }) }
                 }

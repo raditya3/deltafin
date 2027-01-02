@@ -37,6 +37,7 @@ fun ItemCard(
     onClick: (FindroidItem) -> Unit,
     modifier: Modifier = Modifier,
     showSeriesName: Boolean = false,
+    footer: @Composable () -> Unit = {},
 ) {
     val width =
         when (direction) {
@@ -107,6 +108,7 @@ fun ItemCard(
                 overflow = TextOverflow.Ellipsis,
             )
         }
+        footer()
         Spacer(Modifier.height(2.dp))
     }
 }

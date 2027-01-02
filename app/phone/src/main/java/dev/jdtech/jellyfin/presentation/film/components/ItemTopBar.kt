@@ -13,6 +13,7 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.alpha
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.res.painterResource
+import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.tooling.preview.Preview
 import dev.jdtech.jellyfin.core.R as CoreR
 import dev.jdtech.jellyfin.presentation.theme.FindroidTheme
@@ -50,7 +51,7 @@ fun ItemTopBar(
             ) {
                 Icon(
                     painter = painterResource(CoreR.drawable.ic_arrow_left),
-                    contentDescription = null,
+                    contentDescription = stringResource(CoreR.string.navigate_back),
                 )
             }
         }
@@ -64,7 +65,10 @@ fun ItemTopBar(
                         contentColor = Color.White,
                     ),
             ) {
-                Icon(painter = painterResource(CoreR.drawable.ic_home), contentDescription = null)
+                Icon(
+                    painter = painterResource(CoreR.drawable.ic_home),
+                    contentDescription = stringResource(CoreR.string.title_home),
+                )
             }
         }
         content()
