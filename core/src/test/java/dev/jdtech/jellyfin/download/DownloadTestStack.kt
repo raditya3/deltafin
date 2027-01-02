@@ -58,6 +58,7 @@ class DownloadTestStack(environment: TestEnvironment, processor: DownloadPartPro
 
     val storage = DownloadStorage(context)
     val conditions = DownloadConditions(preferences)
+    val speeds = DownloadSpeeds(context, preferences, conditions, network)
     val gate = DownloadGate()
     val notifications = DownloadNotifications(context, database)
     val cleaner = DownloadCleaner(database, storage)
@@ -82,6 +83,7 @@ class DownloadTestStack(environment: TestEnvironment, processor: DownloadPartPro
                 DownloadSessionFactory(context, database, preferences),
                 storage,
                 notifications,
+                speeds,
             )
     val queue = DownloadQueue(database, partProcessor, storage, gate, notifications)
     val runner = DownloadRunner(gate, queue, scheduler, conditions, cleaner, battery, notifications)

@@ -4,7 +4,11 @@ import android.app.DownloadManager
 import dev.jdtech.jellyfin.core.presentation.downloader.DownloaderAction
 import dev.jdtech.jellyfin.core.presentation.downloader.DownloaderEvent
 import dev.jdtech.jellyfin.core.presentation.downloader.DownloaderViewModel
+import dev.jdtech.jellyfin.download.DownloadConditions
 import dev.jdtech.jellyfin.download.DownloadPlanner
+import dev.jdtech.jellyfin.download.DownloadSpeeds
+import dev.jdtech.jellyfin.download.FakeNetworkMonitor
+import dev.jdtech.jellyfin.download.measureForTest
 import dev.jdtech.jellyfin.models.DownloadQuality
 import dev.jdtech.jellyfin.models.FindroidItem
 import dev.jdtech.jellyfin.models.FindroidSource
@@ -13,6 +17,7 @@ import dev.jdtech.jellyfin.models.UiText
 import dev.jdtech.jellyfin.testing.MainDispatcherRule
 import dev.jdtech.jellyfin.testing.TestEnvironment
 import dev.jdtech.jellyfin.testing.TestItems
+import dev.jdtech.jellyfin.testing.TestServer
 import dev.jdtech.jellyfin.testing.unused
 import dev.jdtech.jellyfin.utils.DownloadProgress
 import dev.jdtech.jellyfin.utils.DownloadRequest
@@ -20,6 +25,7 @@ import dev.jdtech.jellyfin.utils.Downloader
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.runBlocking
+import kotlinx.coroutines.withTimeout
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertNotNull
 import org.junit.Assert.assertNull
@@ -85,11 +91,17 @@ class DownloaderViewModelTest {
         }
     private lateinit var viewModel: DownloaderViewModel
     private lateinit var planner: DownloadPlanner
+    private lateinit var network: FakeNetworkMonitor
+    private lateinit var speeds: DownloadSpeeds
 
     @Before
     fun setUp() {
         planner = DownloadPlanner(environment.preferences, environment.createApi())
-        viewModel = DownloaderViewModel(downloader, planner)
+        network = FakeNetworkMonitor()
+        val conditions = DownloadConditions(environment.preferences)
+        speeds =
+            DownloadSpeeds(environment.application, environment.preferences, conditions, network)
+        viewModel = DownloaderViewModel(downloader, planner, speeds)
     }
 
     private val state
@@ -169,6 +181,37 @@ class DownloaderViewModelTest {
         assertEquals(DownloadQuality.ORIGINAL, state.alternative!!.quality)
         progress.value = running(DownloadQuality.MEDIUM, 100_000_000, 900_000_000)
         assertNull("Too much would be lost", state.alternative)
+    }
+
+    @Test
+    fun `tells how long both sizes take, as far as earlier downloads show it`() = runBlocking {
+        environment.logIn()
+        viewModel.update(largeMovie)
+        assertNull(state.estimatedMillis)
+        assertNull(state.alternativeMillis)
+
+        // 10 MB per second, so 7.2 GB need 12 minutes
+        speeds.measureForTest(TestServer.ID, DownloadQuality.ORIGINAL, 10_000_000.0)
+        withTimeout(10_000) { viewModel.state.first { it.estimatedMillis != null } }
+        assertEquals(720_000L, state.estimatedMillis)
+        assertNull("The server hasn't converted anything yet", state.alternativeMillis)
+
+        // Half an hour for a video of one hour
+        speeds.measureForTest(TestServer.ID, DownloadQuality.MEDIUM, 2.0)
+        withTimeout(10_000) { viewModel.state.first { it.alternativeMillis != null } }
+        assertEquals(1_800_000L, state.alternativeMillis)
+
+        // The other way round for somebody who has chosen the smaller one
+        viewModel.onAction(DownloaderAction.SwitchQuality(largeMovie))
+        assertEquals(1_800_000L, state.estimatedMillis)
+        assertEquals(720_000L, state.alternativeMillis)
+
+        // What is left of a download that has started
+        viewModel.onAction(DownloaderAction.Download(largeMovie))
+        progress.value =
+            running(DownloadQuality.MEDIUM, 45_000_000, 900_000_000).copy(progress = 0.5f)
+        assertEquals(900_000L, state.estimatedMillis)
+        assertEquals(720_000L, state.alternativeMillis)
     }
 
     @Test

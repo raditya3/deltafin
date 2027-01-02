@@ -27,6 +27,9 @@ data class DownloadPlan(val sourceId: String, val quality: DownloadQuality, val 
         get() = quality != DownloadQuality.ORIGINAL
 }
 
+internal fun FindroidSource.runtime(item: FindroidItem): Long =
+    runtimeTicks.takeIf { it > 0 } ?: item.runtimeTicks
+
 /** Decides which file of an item is downloaded, and if the server has to make it smaller. */
 @Singleton
 class DownloadPlanner
@@ -114,9 +117,6 @@ constructor(private val appPreferences: AppPreferences, private val jellyfinApi:
     }
 
     private fun FindroidSource.asPlan() = DownloadPlan(id, DownloadQuality.ORIGINAL, size)
-
-    private fun FindroidSource.runtime(item: FindroidItem): Long =
-        runtimeTicks.takeIf { it > 0 } ?: item.runtimeTicks
 
     /** 0 when unknown. */
     private fun FindroidSource.bitrate(item: FindroidItem): Long {

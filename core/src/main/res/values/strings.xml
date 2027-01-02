@@ -147,8 +147,11 @@
     <string name="download_original">Original: %1$s</string>
     <string name="download_minutes_left">%1$d min left</string>
     <string name="download_hours_left">%1$d h %2$d min left</string>
+    <string name="download_about_minutes">about %1$d min</string>
+    <string name="download_about_hours">about %1$d h</string>
+    <string name="download_about_hours_minutes">about %1$d h %2$d min</string>
     <string name="episode_downloads_smaller">Smaller files</string>
-    <string name="episode_downloads_smaller_message">The server makes them smaller first, which takes longer</string>
+    <string name="episode_downloads_smaller_message">The server makes them smaller first, which can take longer</string>
     <string name="download_failed">Failed to download</string>
     <string name="download_error_server">The server doesn\'t allow this download, or the file no longer exists</string>
     <string name="download_error_conversion">The server couldn\'t make this video smaller. Try again, or download the original</string>

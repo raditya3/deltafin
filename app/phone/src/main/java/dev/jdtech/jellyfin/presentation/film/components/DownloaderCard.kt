@@ -125,7 +125,7 @@ fun DownloaderCard(
                 Spacer(Modifier.height(MaterialTheme.spacings.small))
                 state.plan?.let { plan ->
                     Text(
-                        text = describe(plan, state.remainingMillis),
+                        text = describe(plan, state.remainingMillis, state.estimatedMillis),
                         color = MaterialTheme.colorScheme.onSurfaceVariant,
                         style = MaterialTheme.typography.bodyMedium,
                     )
@@ -218,7 +218,7 @@ internal fun SwitchQualityButton(
         modifier = modifier,
         contentPadding = PaddingValues(vertical = MaterialTheme.spacings.small),
     ) {
-        Text(text = describeAlternative(alternative, plan))
+        Text(text = describeAlternative(alternative, plan, state.alternativeMillis))
     }
 }
 
@@ -249,6 +249,7 @@ private fun DownloaderCardDownloadingPreview() {
                     plan = DownloadPlan("source", DownloadQuality.ORIGINAL, 7_200_000_000),
                     alternative = DownloadPlan("source", DownloadQuality.MEDIUM, 1_800_000_000),
                     remainingMillis = 100 * 60 * 1000,
+                    alternativeMillis = 135 * 60 * 1000,
                 ),
             onCancelClick = {},
             onRetryClick = {},

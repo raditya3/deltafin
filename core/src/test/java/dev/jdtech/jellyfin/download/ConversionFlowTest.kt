@@ -13,6 +13,7 @@ import dev.jdtech.jellyfin.testing.TestItems
 import dev.jdtech.jellyfin.testing.TestServer
 import dev.jdtech.jellyfin.utils.DownloadRequest
 import java.io.File
+import java.time.Duration
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.runBlocking
 import mockwebserver3.MockResponse
@@ -30,6 +31,7 @@ import org.junit.Rule
 import org.junit.Test
 import org.junit.runner.RunWith
 import org.robolectric.RobolectricTestRunner
+import org.robolectric.shadows.ShadowSystemClock
 
 /** Downloads that the server makes smaller, from the server to the files. */
 @RunWith(RobolectricTestRunner::class)
@@ -100,10 +102,12 @@ class ConversionFlowTest {
     }
 
     /** The first time only, the piece is fine afterwards. */
-    private fun replaceOnce(index: Int, response: MockResponse) {
+    private fun replaceOnce(index: Int, response: MockResponse) = replaceOnce(index) { response }
+
+    private fun replaceOnce(index: Int, respond: () -> MockResponse) {
         conversion.replacedPieces[index] = {
             conversion.replacedPieces.remove(index)
-            response
+            respond()
         }
     }
 
@@ -137,6 +141,27 @@ class ConversionFlowTest {
         assertEquals(listOf("0", "60000000", "120000000", "180000000"), starts)
         assertTrue("The original isn't needed", server.requestsTo("/stream").isEmpty())
         awaitNoSessions()
+    }
+
+    @Test
+    fun `remembers how fast the server was`() = runBlocking {
+        for (index in 1..2) {
+            replaceOnce(index) {
+                ShadowSystemClock.advanceBy(Duration.ofSeconds(12))
+                TestConversion.bytes(conversion.piece(index)!!)
+            }
+        }
+        val plan = DownloadPlan(TestItems.SOURCE_ID, DownloadQuality.MEDIUM, 5_000_000)
+        assertNull(stack.speeds.observe().first().millis(movie, plan))
+        queue()
+
+        stack.runner.run(false)
+
+        assertFinished()
+        // 6 seconds of the video needed 12 seconds
+        assertEquals(40_000L, stack.speeds.observe().first().millis(movie, plan))
+        val original = plan.copy(quality = DownloadQuality.ORIGINAL)
+        assertNull(stack.speeds.observe().first().millis(movie, original))
     }
 
     @Test

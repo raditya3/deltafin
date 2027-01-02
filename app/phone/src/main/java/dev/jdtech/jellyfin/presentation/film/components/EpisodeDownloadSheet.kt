@@ -140,6 +140,7 @@ private fun Choices(
         if (state.canBeSmaller) {
             HorizontalDivider()
             SmallerSwitch(
+                message = smallerMessage(state.smallerMillis, state.originalMillis),
                 isChecked = state.isSmaller,
                 onCheckedChange = { onAction(EpisodeDownloadAction.SelectSmaller(it)) },
             )
@@ -232,7 +233,11 @@ private fun Choice(
 }
 
 @Composable
-private fun SmallerSwitch(isChecked: Boolean, onCheckedChange: (Boolean) -> Unit) {
+private fun SmallerSwitch(
+    message: String,
+    isChecked: Boolean,
+    onCheckedChange: (Boolean) -> Unit,
+) {
     Row(
         modifier =
             Modifier.fillMaxWidth()
@@ -248,7 +253,7 @@ private fun SmallerSwitch(isChecked: Boolean, onCheckedChange: (Boolean) -> Unit
         Column(modifier = Modifier.weight(1f)) {
             Text(text = stringResource(CoreR.string.episode_downloads_smaller))
             Text(
-                text = stringResource(CoreR.string.episode_downloads_smaller_message),
+                text = message,
                 color = MaterialTheme.colorScheme.onSurfaceVariant,
                 style = MaterialTheme.typography.bodyMedium,
             )
@@ -256,6 +261,22 @@ private fun SmallerSwitch(isChecked: Boolean, onCheckedChange: (Boolean) -> Unit
         Switch(checked = isChecked, onCheckedChange = null)
     }
 }
+
+/** Compares both sizes, or warns as long as the time of one of them isn't known. */
+@Composable
+private fun smallerMessage(smallerMillis: Long?, originalMillis: Long?): String =
+    listOfNotNull(
+            stringResource(CoreR.string.episode_downloads_smaller_message).takeIf {
+                smallerMillis == null || originalMillis == null
+            },
+            smallerMillis?.let {
+                stringResource(CoreR.string.download_smaller, formatEstimatedTime(it))
+            },
+            originalMillis?.let {
+                stringResource(CoreR.string.download_original, formatEstimatedTime(it))
+            },
+        )
+        .joinToString("\n")
 
 @Composable
 private fun Note(text: String, isError: Boolean = false) {

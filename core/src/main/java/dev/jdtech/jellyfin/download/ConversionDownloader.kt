@@ -9,11 +9,15 @@ import java.util.UUID
 import kotlin.math.abs
 import timber.log.Timber
 
-/** @property validator The position within the piece that is being downloaded. */
+/**
+ * @property validator The position within the piece that is being downloaded.
+ * @property availableMicros How much of the video is complete.
+ */
 internal data class ConversionProgress(
     val downloadedBytes: Long,
     val totalBytes: Long,
     val validator: String?,
+    val availableMicros: Long,
 )
 
 internal sealed interface ConversionResult {
@@ -203,6 +207,7 @@ internal class ConversionDownloader(
                     downloadedBytes = bytes,
                     totalBytes = if (list.isComplete) bytes else maxOf(estimateBytes(), bytes + 1),
                     validator = PiecePosition.format(list.pieces.size, piece),
+                    availableMicros = list.availableMicros,
                 ),
             )
         }

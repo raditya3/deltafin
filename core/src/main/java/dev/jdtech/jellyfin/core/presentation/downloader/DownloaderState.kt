@@ -7,7 +7,10 @@ import dev.jdtech.jellyfin.models.UiText
 /**
  * @property plan What is downloaded, or would be. Null if nothing can be downloaded.
  * @property alternative What the user can have instead of it.
- * @property remainingMillis Null when unknown.
+ * @property remainingMillis From the current speed. Null when unknown.
+ * @property estimatedMillis What is left of [plan], from the speed of earlier downloads. Null when
+ *   unknown.
+ * @property alternativeMillis The same for all of [alternative].
  */
 data class DownloaderState(
     val status: Int = 0,
@@ -20,6 +23,8 @@ data class DownloaderState(
     val plan: DownloadPlan? = null,
     val alternative: DownloadPlan? = null,
     val remainingMillis: Long? = null,
+    val estimatedMillis: Long? = null,
+    val alternativeMillis: Long? = null,
 ) {
     val isDownloading: Boolean
         get() =
