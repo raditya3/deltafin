@@ -8,10 +8,7 @@ import dagger.assisted.Assisted
 import dagger.assisted.AssistedInject
 import dev.jdtech.jellyfin.api.JellyfinApi
 import dev.jdtech.jellyfin.database.ServerDatabaseDao
-import dev.jdtech.jellyfin.models.FindroidItem
 import dev.jdtech.jellyfin.models.User
-import dev.jdtech.jellyfin.models.toFindroidEpisode
-import dev.jdtech.jellyfin.models.toFindroidMovie
 import dev.jdtech.jellyfin.settings.domain.AppPreferences
 import org.jellyfin.sdk.model.api.UpdateUserItemDataDto
 
@@ -48,34 +45,19 @@ constructor(
                     api.update(baseUrl = serverAddress.address, accessToken = user.accessToken)
                     userId = user.id
                 }
-                val movies =
-                    database.getMoviesByServerId(server.id).map {
-                        it.toFindroidMovie(database, user.id)
-                    }
-                val episodes =
-                    database.getEpisodesByServerId(server.id).map {
-                        it.toFindroidEpisode(database, user.id)
-                    }
-
-                syncUserData(jellyfinApi, user, movies)
-                syncUserData(jellyfinApi, user, episodes)
+                syncUserData(jellyfinApi, user)
             }
         }
 
         return Result.success()
     }
 
-    private suspend fun syncUserData(
-        jellyfinApi: JellyfinApi,
-        user: User,
-        items: List<FindroidItem>,
-    ) {
-        for (item in items) {
-            val userData = database.getUserDataToBeSynced(user.id, item.id) ?: continue
-
+    private suspend fun syncUserData(jellyfinApi: JellyfinApi, user: User) {
+        for (userData in database.getUserDataToBeSynced(user.id)) {
+            val itemId = userData.itemId
             try {
                 jellyfinApi.userDataApi.updateItemUserData(
-                    itemId = item.id,
+                    itemId = itemId,
                     userId = user.id,
                     data =
                         UpdateUserItemDataDto(
@@ -85,7 +67,9 @@ constructor(
                         ),
                 )
 
-                database.setUserDataToBeSynced(user.id, item.id, false)
+                database.setUserDataToBeSynced(user.id, itemId, false)
+                // The download was deleted before this could be sent
+                if (!database.isItemStored(itemId)) database.deleteSyncedUserData(itemId)
             } catch (_: Exception) {}
         }
     }
