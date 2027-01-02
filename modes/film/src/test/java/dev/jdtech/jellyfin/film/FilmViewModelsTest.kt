@@ -39,6 +39,7 @@ import dev.jdtech.jellyfin.testing.TestEnvironment
 import dev.jdtech.jellyfin.testing.TestItems
 import dev.jdtech.jellyfin.testing.TestServer
 import dev.jdtech.jellyfin.testing.unused
+import java.io.IOException
 import java.util.UUID
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.StateFlow
@@ -52,6 +53,7 @@ import org.jellyfin.sdk.model.api.BaseItemDto
 import org.jellyfin.sdk.model.api.BaseItemKind
 import org.jellyfin.sdk.model.api.ItemFields
 import org.junit.Assert.assertEquals
+import org.junit.Assert.assertFalse
 import org.junit.Assert.assertNotNull
 import org.junit.Assert.assertNull
 import org.junit.Assert.assertSame
@@ -73,6 +75,7 @@ class FilmViewModelsTest {
 
     private class FakeRepository : JellyfinRepository by unused() {
         var error: Exception? = null
+        var searchItems = mixedItems
         val calls = mutableListOf<String>()
 
         private fun <T> load(value: T): T = error?.let { throw it } ?: value
@@ -148,7 +151,7 @@ class FilmViewModelsTest {
 
         override suspend fun getSearchItems(query: String): List<FindroidItem> {
             calls += "search $query"
-            return load(mixedItems)
+            return load(searchItems)
         }
 
         override suspend fun getSuggestions() = load(mixedItems)
@@ -411,6 +414,51 @@ class FilmViewModelsTest {
         viewModel.onAction(SearchAction.Search(" "))
         assertTrue(viewModel.state.value.items.isEmpty())
         assertEquals(listOf("search test"), repository.calls)
+    }
+
+    @Test
+    fun `tells when a search finds nothing`() {
+        val viewModel = SearchViewModel(repository)
+        assertFalse(viewModel.state.value.hasNoResults)
+
+        repository.searchItems = emptyList()
+        viewModel.onAction(SearchAction.Search("dune"))
+        assertTrue(viewModel.state.value.hasNoResults)
+        // Discover continues with this text
+        assertEquals("dune", viewModel.state.value.query)
+
+        repository.searchItems = mixedItems
+        viewModel.onAction(SearchAction.Search("test"))
+        assertFalse(viewModel.state.value.hasNoResults)
+
+        viewModel.onAction(SearchAction.Search(""))
+        assertFalse(viewModel.state.value.hasNoResults)
+    }
+
+    @Test
+    fun `a failed search is not an empty one, and can be tried again`() {
+        val viewModel = SearchViewModel(repository)
+        viewModel.onAction(SearchAction.Search("test"))
+
+        repository.error = IOException()
+        viewModel.onAction(SearchAction.Search("dune"))
+        assertNotNull(viewModel.state.value.error)
+        assertFalse(viewModel.state.value.hasNoResults)
+        assertFalse(viewModel.state.value.loading)
+        // Not what was found for "test"
+        assertTrue(viewModel.state.value.items.isEmpty())
+
+        repository.error = null
+        viewModel.onAction(SearchAction.OnRetryClick)
+        assertNull(viewModel.state.value.error)
+        assertEquals(mixedItems, viewModel.state.value.items)
+        assertEquals("search dune", repository.calls.last())
+
+        // An error doesn't stay when the text is removed
+        repository.error = IOException()
+        viewModel.onAction(SearchAction.Search("dune"))
+        viewModel.onAction(SearchAction.Search(""))
+        assertNull(viewModel.state.value.error)
     }
 
     @Test

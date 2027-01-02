@@ -18,9 +18,12 @@ import androidx.compose.material3.adaptive.navigationsuite.rememberNavigationSui
 import androidx.compose.material3.rememberSearchBarState
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.MutableState
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
+import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.res.stringResource
 import androidx.hilt.lifecycle.viewmodel.compose.hiltViewModel
@@ -274,6 +277,9 @@ private fun MainNavigation(
             }
         }
 
+    // What the user has searched in the library, until Discover has taken it over
+    val librarySearch = rememberSaveable { mutableStateOf<String?>(null) }
+
     val entryProvider = entryProvider {
         mainEntries(
             navigator = navigator,
@@ -281,6 +287,7 @@ private fun MainNavigation(
                 scope.launch { searchBarState.animateToExpanded() }
                 navigator.navigate(MediaRoute)
             },
+            librarySearch = librarySearch,
             searchBarState = searchBarState,
             permissionViewModel = permissionViewModel,
             permissionApplicable = permissionApplicable,
@@ -439,6 +446,7 @@ private fun EntryProviderScope<NavKey>.setupEntries(
 private fun EntryProviderScope<NavKey>.mainEntries(
     navigator: Navigator,
     onSearchClick: () -> Unit,
+    librarySearch: MutableState<String?>,
     searchBarState: SearchBarState,
     permissionViewModel: PermissionViewModel,
     permissionApplicable: Boolean,
@@ -477,6 +485,11 @@ private fun EntryProviderScope<NavKey>.mainEntries(
         MediaScreen(
             onItemClick = resumedAction { item -> navigateToItem(navigator, item) },
             onFavoritesClick = dropUnlessResumed { navigator.navigate(FavoritesRoute) },
+            onSearchInDiscover =
+                resumedAction { query ->
+                    librarySearch.value = query
+                    navigator.navigateToRoot(DiscoverRoute)
+                },
             searchBarState = searchBarState,
         )
     }
@@ -604,10 +617,13 @@ private fun EntryProviderScope<NavKey>.mainEntries(
         )
     }
     entry<AboutRoute> { AboutScreen(navigateBack = dropUnlessResumed { navigator.goBack() }) }
-    seerrEntries(navigator)
+    seerrEntries(navigator, librarySearch)
 }
 
-private fun EntryProviderScope<NavKey>.seerrEntries(navigator: Navigator) {
+private fun EntryProviderScope<NavKey>.seerrEntries(
+    navigator: Navigator,
+    librarySearch: MutableState<String?>,
+) {
     entry<DiscoverRoute> {
         DiscoverScreen(
             onMediaClick =
@@ -616,6 +632,7 @@ private fun EntryProviderScope<NavKey>.seerrEntries(navigator: Navigator) {
                 },
             onPersonClick = resumedAction { person -> navigateToPerson(navigator, person) },
             onConnectClick = dropUnlessResumed { navigator.navigate(SeerrConnectRoute) },
+            librarySearch = librarySearch,
         )
     }
     entry<SeerrConnectRoute> {

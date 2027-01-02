@@ -43,18 +43,24 @@ import dev.jdtech.jellyfin.presentation.film.components.FilmSearchBar
 import dev.jdtech.jellyfin.presentation.film.components.ItemCard
 import dev.jdtech.jellyfin.presentation.theme.FindroidTheme
 import dev.jdtech.jellyfin.presentation.theme.spacings
+import dev.jdtech.jellyfin.presentation.utils.LocalOfflineMode
 import dev.jdtech.jellyfin.presentation.utils.rememberSafePadding
+import dev.jdtech.jellyfin.seerr.presentation.SeerrAvailabilityViewModel
 
 @Composable
 fun MediaScreen(
     onItemClick: (FindroidItem) -> Unit,
     onFavoritesClick: () -> Unit,
+    onSearchInDiscover: (String) -> Unit,
     searchBarState: SearchBarState,
     viewModel: MediaViewModel = hiltViewModel(),
     searchViewModel: SearchViewModel = hiltViewModel(),
+    seerrViewModel: SeerrAvailabilityViewModel = hiltViewModel(),
 ) {
     val state by viewModel.state.collectAsStateWithLifecycle()
     val searchState by searchViewModel.state.collectAsStateWithLifecycle()
+    val isSeerrConnected by seerrViewModel.isConnected.collectAsStateWithLifecycle()
+    val isOfflineMode = LocalOfflineMode.current
 
     LaunchedEffect(true) { viewModel.loadData() }
 
@@ -77,6 +83,8 @@ fun MediaScreen(
             }
             searchViewModel.onAction(action)
         },
+        // The same condition as for the tab
+        onSearchInDiscover = onSearchInDiscover.takeIf { isSeerrConnected && !isOfflineMode },
     )
 }
 
@@ -87,6 +95,7 @@ private fun MediaScreenLayout(
     searchBarState: SearchBarState,
     onAction: (MediaAction) -> Unit,
     onSearchAction: (SearchAction) -> Unit,
+    onSearchInDiscover: ((String) -> Unit)?,
 ) {
     val safePadding = rememberSafePadding(handleStartInsets = false)
 
@@ -126,6 +135,7 @@ private fun MediaScreenLayout(
             modifier = Modifier.fillMaxWidth(),
             paddingStart = paddingStart,
             paddingEnd = paddingEnd,
+            onSearchInDiscover = onSearchInDiscover,
         )
         LazyVerticalGrid(
             columns = GridCells.Adaptive(minSize = minColumnSize),
@@ -185,6 +195,7 @@ private fun MediaScreenLayoutPreview() {
             searchBarState = rememberSearchBarState(),
             onAction = {},
             onSearchAction = {},
+            onSearchInDiscover = null,
         )
     }
 }
