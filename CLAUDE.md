@@ -63,6 +63,8 @@ Then go through the changed flow. Some examples:
 - **Play**: once `make_video`, then `server stop=1` and `start_servers`. `tap_text "Test Movie"`, `tap_text Play`,
   and `playing` twice: the position has to grow. Without `make_video` the videos are random bytes, which can only
   be downloaded.
+- **Previews while seeking**: play "Test Movie" and drag the seek bar. They go from blue to red. With
+  `server previews=720`, as many as a movie of 2 hours has, `memory` has to stay about the same.
 - **Download with an outage**: `server rate=100`, `tap_text "Second Movie"`, `tap_button 3`, `tap_text Internal`.
   Then `server offline=1`, and after a few seconds `server "offline=0&rate=3000"`. The log has to show that it
   continued (`bytes=…-`), and the sha256 of the file has to be the one in the first line of the log.

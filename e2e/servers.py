@@ -12,11 +12,13 @@ Change the behaviour while it runs, and combine as needed:
     curl "localhost:18096/e2e?convert=0"          videos can't be made smaller
     curl "localhost:18096/e2e?broken=1"           every piece of a smaller video is an error
     curl "localhost:18096/e2e?subtitles=60"       subtitles of a smaller video take 60 seconds
+    curl "localhost:18096/e2e?previews=720"       a video has this many preview images for seeking
     curl "localhost:18096/e2e?expired=1"          the session of Seerr has expired
     curl "localhost:18096/e2e?quota=1"            Seerr refuses new requests
     curl "localhost:18096/e2e?stop=1"             ends both servers
 """
 
+import functools
 import hashlib
 import json
 import os
@@ -34,8 +36,8 @@ import pieces
 CACHE = Path(__file__).parent / ".cache"
 SERVER_ID = "abcdef" * 5 + "ab"
 TEXT = "application/json"
-settings = dict(rate=768, delay=0, watched=0, offline=0, convert=1, broken=0, subtitles=0, quickconnect=1,
-                expired=0, quota=0)
+settings = dict(rate=768, delay=0, watched=0, offline=0, convert=1, broken=0, subtitles=0, previews=20,
+                quickconnect=1, expired=0, quota=0)
 
 
 def uuid(digit):
@@ -60,6 +62,26 @@ def stream(index, kind, **extra):
     return dict.fromkeys(flags, False) | dict(Index=index, Type=kind, Codec="h264") | extra
 
 
+def png(width, height, color_type, rows):
+    def chunk(kind, data):
+        return len(data).to_bytes(4, "big") + kind + data + zlib.crc32(kind + data).to_bytes(4, "big")
+
+    header = width.to_bytes(4, "big") + height.to_bytes(4, "big") + bytes((8, color_type, 0, 0, 0))
+    return (b"\x89PNG\r\n\x1a\n" + chunk(b"IHDR", header) + chunk(b"IDAT", zlib.compress(rows, 1))
+            + chunk(b"IEND", b""))
+
+
+@functools.lru_cache
+def preview_sheet(index, count):
+    """100 preview images in one, like the real server sends them. From blue at the start to red at the end."""
+    rows = b""
+    for y in range(10):
+        numbers = [min(index * 100 + y * 10 + x, count - 1) for x in range(10)]
+        rows += (b"\0" + b"".join(bytes((255 * n // max(1, count - 1), 60, 255 - 255 * n // max(1, count - 1))) * 320
+                                  for n in numbers)) * 180
+    return png(3200, 1800, 2, rows)
+
+
 def image(path, query):
     """A PNG with stripes, scaled like the real server does it. Without a size it's the large original."""
     width, height = (3840, 2160) if "/backdrop" in path else (800, 310) if "/logo" in path else (2000, 3000)
@@ -68,14 +90,9 @@ def image(path, query):
     scale = max(1, min(fill) if fill else max(fit, default=1))
     width, height = round(width / scale), round(height / scale)
 
-    def chunk(kind, data):
-        return len(data).to_bytes(4, "big") + kind + data + zlib.crc32(kind + data).to_bytes(4, "big")
-
     row = b"\0" + bytes(60 + 120 * (x * 20 // width % 2) for x in range(width))
-    header = width.to_bytes(4, "big") + height.to_bytes(4, "big") + bytes((8, 0, 0, 0, 0))
     print("-- image", path.rsplit("/images/")[1], f"{width}x{height}", flush=True)
-    return (b"\x89PNG\r\n\x1a\n" + chunk(b"IHDR", header) + chunk(b"IDAT", zlib.compress(row * height, 1))
-            + chunk(b"IEND", b""))
+    return png(width, height, 0, row * height)
 
 
 def item(item_id, name, kind, **extra):
@@ -202,7 +219,10 @@ class Jellyfin(Handler):
             return self.answer(image(path, query), kind="image/png",
                                headers=[("Cache-Control", "public, max-age=31536000, immutable")])
         if "/trickplay/" in path:
-            return self.answer(b"", 404)
+            index = int(path.rsplit("/")[-1].removesuffix(".jpg"))
+            if index * 100 >= settings["previews"]:
+                return self.answer(b"", 404)
+            return self.answer(preview_sheet(index, settings["previews"]), kind="image/png")
         if path.endswith(".srt"):
             time.sleep(settings["subtitles"])
             return self.answer(b"1\n00:00:01,000 --> 00:00:04,000\nHello\n", kind="text/plain")
@@ -218,7 +238,14 @@ class Jellyfin(Handler):
                                for e in EPISODES if e["SeasonId"] == query.get("seasonId", e["SeasonId"])])
         if path.endswith("/seasons"):
             return self.items([self.with_watched(season) for season in SEASONS])
-        return self.answer(found) if found and "/mediasegments/" not in path else self.items([])
+        return self.answer(self.with_previews(found)) if found and "/mediasegments/" not in path else self.items([])
+
+    def with_previews(self, found):
+        if not settings["previews"] or "MediaSources" not in found:
+            return found
+        info = dict(Width=320, Height=180, TileWidth=10, TileHeight=10, ThumbnailCount=settings["previews"],
+                    Interval=max(1, found["RunTimeTicks"] // 10**4 // settings["previews"]), Bandwidth=1)
+        return found | dict(Trickplay={found["MediaSources"][0]["Id"]: {"320": info}})
 
     def with_watched(self, found):
         """An episode is watched if it's one of the first, a season if all of its episodes are."""
