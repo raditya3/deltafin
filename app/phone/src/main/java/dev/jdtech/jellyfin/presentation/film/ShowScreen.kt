@@ -250,12 +250,11 @@ private fun ShowScreenLayout(
                             { onDownloadAction(EpisodeDownloadAction.Open(show.id)) }.takeIf {
                                 !isOfflineMode && state.seasons.isNotEmpty()
                             },
-                        onDeleteDownloadsClick =
-                            {
-                                    onDeleteAction(
-                                        DeleteDownloadsAction.Open(show.id, show.name),
-                                    )
-                                }
+                        onDeleteDownloadsClick = {
+                                onDeleteAction(
+                                    DeleteDownloadsAction.Open(show.id, show.name),
+                                )
+                            }
                                 .takeIf { downloadState.progress.downloadedIds.isNotEmpty() },
                     )
                     EpisodeDownloadSection(

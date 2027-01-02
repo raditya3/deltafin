@@ -202,22 +202,20 @@ private fun SeasonScreenLayout(
                         modifier =
                             Modifier.padding(start = paddingStart, end = paddingEnd).fillMaxWidth(),
                         canPlay = state.episodes.isNotEmpty(),
-                        onDownloadEpisodesClick =
-                            {
-                                    onDownloadAction(
-                                        EpisodeDownloadAction.Open(season.seriesId, season.id),
-                                    )
-                                }
+                        onDownloadEpisodesClick = {
+                                onDownloadAction(
+                                    EpisodeDownloadAction.Open(season.seriesId, season.id),
+                                )
+                            }
                                 .takeIf { !isOfflineMode && state.episodes.isNotEmpty() },
-                        onDeleteDownloadsClick =
-                            {
-                                    onDeleteAction(
-                                        DeleteDownloadsAction.Open(
-                                            season.id,
-                                            "${season.seriesName}, ${season.name}",
-                                        ),
-                                    )
-                                }
+                        onDeleteDownloadsClick = {
+                                onDeleteAction(
+                                    DeleteDownloadsAction.Open(
+                                        season.id,
+                                        "${season.seriesName}, ${season.name}",
+                                    ),
+                                )
+                            }
                                 .takeIf { downloadState.progress.downloadedIds.isNotEmpty() },
                     )
                     EpisodeDownloadSection(
