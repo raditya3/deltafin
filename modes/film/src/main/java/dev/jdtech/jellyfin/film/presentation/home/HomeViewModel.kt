@@ -126,11 +126,10 @@ constructor(
             val downloads = launch { showStartedDownloads() }
             try {
                 var fromServer = false
-                val resumeItems =
-                    localFallback.load {
-                        fromServer = it === repository
-                        it.getResumeItems()
-                    }
+                val resumeItems = localFallback.load {
+                    fromServer = it === repository
+                    it.getResumeItems()
+                }
                 downloads.cancelAndJoin()
                 resumeFromServer = fromServer
                 _state.update { it.copy(resumeSection = resumeSection(resumeItems)) }
