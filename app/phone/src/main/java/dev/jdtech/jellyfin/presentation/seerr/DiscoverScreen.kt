@@ -394,11 +394,13 @@ private fun Sections(
         itemsIndexed(recommendations, key = { index, _ -> "recommendation-$index" }) { _, section ->
             SeerrRow(section.text(), section.items, rowPadding, onMediaClick)
         }
-        if (state.actors.isNotEmpty()) {
+        val actors = state.actors.orEmpty()
+        if (actors.isNotEmpty() || state.isLoadingActors) {
             item(key = "actors") {
                 SeerrPersonRow(
                     title = stringResource(SeerrR.string.seerr_section_actors),
-                    people = state.actors,
+                    // The same size as the real ones
+                    people = actors.ifEmpty { null },
                     padding = rowPadding,
                     onPersonClick = onPersonClick,
                 )

@@ -431,7 +431,8 @@ class SeerrViewModelsTest {
         repository.actors = { throw IOException() }
         val viewModel = DiscoverViewModel(repository)
         viewModel.load()
-        assertTrue(viewModel.state.value.actors.isEmpty())
+        assertNull(viewModel.state.value.actors)
+        assertFalse(viewModel.state.value.isLoadingActors)
         // The page doesn't depend on them
         assertNull(viewModel.state.value.error)
         assertEquals(1, viewModel.state.value.sections.size)
@@ -444,7 +445,27 @@ class SeerrViewModelsTest {
         repository.userId = UUID.randomUUID()
         repository.actors = { throw IOException() }
         viewModel.load()
-        assertTrue(viewModel.state.value.actors.isEmpty())
+        assertNull(viewModel.state.value.actors)
+    }
+
+    @Test
+    fun `keeps space for the actors only until they are known`() = runTest {
+        repository.lists[SeerrList.TRENDING] = { listOf(media(1)) }
+        repository.actorsGate = CompletableDeferred()
+        val viewModel = DiscoverViewModel(repository)
+        viewModel.load()
+        assertEquals(1, viewModel.state.value.sections.size)
+        assertTrue(viewModel.state.value.isLoadingActors)
+
+        repository.actorsGate?.complete(Unit)
+        advanceUntilIdle()
+        assertFalse(viewModel.state.value.isLoadingActors)
+
+        // The user watches nobody, so an empty row must not appear every time
+        repository.actorsGate = CompletableDeferred()
+        viewModel.refresh()
+        assertFalse(viewModel.state.value.isLoadingActors)
+        repository.actorsGate?.complete(Unit)
     }
 
     // Actors
@@ -746,6 +767,7 @@ class SeerrViewModelsTest {
         var ownRequests = emptyList<SeerrMedia>()
         var recommendations: (List<SeerrMedia>) -> List<SeerrRecommendation> = { emptyList() }
         var genres: () -> List<SeerrGenre> = { emptyList() }
+        var actorsGate: CompletableDeferred<Unit>? = null
         var actors: () -> List<SeerrPerson> = { emptyList() }
         var people = emptyList<SeerrPerson>()
         var filmography: () -> SeerrFilmography = { SeerrFilmography() }
@@ -819,6 +841,7 @@ class SeerrViewModelsTest {
 
         override suspend fun getWatchedActors(): List<SeerrPerson> {
             failIfNeeded()
+            actorsGate?.await()
             return actors()
         }
 
