@@ -87,9 +87,8 @@ class SyncWorkerTest {
 
         sync()
 
-        assertTrue(
-            "\"PlaybackPositionTicks\":1234" in environment.server.requests.single().body!!.utf8()
-        )
+        val body = environment.server.requests.single().body!!.utf8()
+        assertTrue(body, "\"PlaybackPositionTicks\":1234" in body)
         assertNull(
             environment.database.getUserData(TestItems.MOVIE_ID, TestEnvironment.USER_ID),
         )
