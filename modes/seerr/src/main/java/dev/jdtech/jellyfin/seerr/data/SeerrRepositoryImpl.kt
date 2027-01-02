@@ -225,10 +225,14 @@ class SeerrRepositoryImpl(
 
     override suspend fun getWatchedActors(): List<SeerrPerson> = watchedActors.get()
 
-    override suspend fun getFilmography(personId: Int): SeerrFilmography = send {
-        it.get<FilmographyDto>("person/$personId/combined_credits")
-    }
-        .toFilmography(LocalDate.now())
+    /**
+     * Somebody can have hundreds of titles, which a slow phone must not read in the main thread.
+     */
+    override suspend fun getFilmography(personId: Int): SeerrFilmography =
+        withContext(Dispatchers.Default) {
+            send { it.get<FilmographyDto>("person/$personId/combined_credits") }
+                .toFilmography(LocalDate.now())
+        }
 
     override suspend fun getPlaylist(movieIds: List<UUID>): List<UUID> =
         watchedActors.getPlaylist(movieIds)
