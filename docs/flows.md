@@ -80,7 +80,7 @@ If you change a flow, change its row and its tests as well.
 | Reach the missing part offline | Reports that it isn't downloaded yet | `LocalFirstDataSourceTest` |
 | Play an incomplete smaller download | Plays what is there, also offline and while it grows. Preferred over the server if at least 5 minutes are left to play. At the end of it, the original from the server takes over, or a message says that the part is missing | `PiecesDataSourceTest`, `PlaylistManagerTest` |
 | Label "From download" or "From server" | Follows where the bytes come from. The text itself is checked by hand | `LocalFirstReaderTest`, `LocalFirstDataSourceTest` |
-| Preview images while seeking | Loaded from the device when they are downloaded | `JellyfinRepositoryTest` |
+| Preview images while seeking | Loaded from the device when they are downloaded. Only the part of the video that is looked at is decoded, so that a long movie needs no more memory than a short one | `JellyfinRepositoryTest`, `TrickplayTest` |
 | Stop playback | Stores the position, except for the first 5%. Counts as watched near the end | `JellyfinRepositoryTest` |
 
 ## Offline
@@ -126,6 +126,7 @@ These have no automated test. Check the ones that a change touches on a device o
 - The layout of all screens on the phone and the TV, and the navigation between them
 - Decoding and showing video, audio and subtitles, with ExoPlayer. Always check this after a change of
   the target Android version, see `TARGET_SDK` in `Versions.kt`
+- Start time, scrolling and memory on a budget phone, see `budget` in `e2e/device.sh`
 - Gestures, picture-in-picture, rotation, chapters, and the skip button in the player
 - The text of the label "From download" or "From server"
 - When Android really starts, stops or freezes the background download. The tests check what the app
