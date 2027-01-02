@@ -27,7 +27,7 @@ If you change a flow, change its row and its tests as well.
 
 | Flow | What happens | Tests |
 |---|---|---|
-| Home screen | Shows suggestions, continue watching, next up and libraries, as chosen in the settings | `FilmViewModelsTest` |
+| Home screen | Shows suggestions, continue watching, next up and libraries, as chosen in the settings. They load at the same time, so a slow or failed one doesn't delay the others | `FilmViewModelsTest` |
 | Libraries | Lists items, and remembers the sorting | `FilmViewModelsTest` |
 | Collections, favorites, downloads | Grouped by movies, shows and episodes. An empty page says so, like a server without libraries for the user | `FilmViewModelsTest` |
 | Movie, show, season, episode, person | Shows the details. A movie or episode shows the new position as soon as the player has stored it | `FilmViewModelsTest`, `JellyfinRepositoryTest` |
@@ -89,7 +89,7 @@ If you change a flow, change its row and its tests as well.
 | Flow | What happens | Tests |
 |---|---|---|
 | Offline mode | Lists and searches the downloads, and finds the next episode | `JellyfinRepositoryTest` |
-| Continue watching without a connection | The home screen lists the downloads that were started, also when offline mode is off | `FilmViewModelsTest`, `JellyfinRepositoryTest` |
+| Continue watching without a connection | The home screen lists the downloads that were started, also when offline mode is off. They show right away, until the server has answered | `FilmViewModelsTest`, `JellyfinRepositoryTest` |
 | Watch without a connection | The position is kept, and sent once when the server is back | `JellyfinRepositoryTest`, `SyncWorkerTest` |
 
 ## Settings
@@ -110,12 +110,15 @@ shows. These tests also use a pretend Seerr server.
 | Connect with a password | Only asked when Quick Connect isn't possible. Works with Jellyfin and Seerr accounts, the password isn't stored | `SeerrRepositoryTest`, `SeerrViewModelsTest` |
 | Session has expired | Logs in again once, otherwise asks the user to do it | `SeerrRepositoryTest` |
 | Disconnect, or remove the user | Removes the login, even if Seerr can't be reached. Every user has their own | `SeerrRepositoryTest`, `SeerrViewModelsTest` |
-| Discover | Shows recommendations first, then genres, trending titles, the own requests, popular and upcoming titles. The tab only exists when connected and online. Nothing of another user is shown after switching | `SeerrRepositoryTest`, `SeerrViewModelsTest` |
+| Discover | Shows recommendations first, then the actors of the watched movies, genres, trending titles, the own requests, popular and upcoming titles. The tab only exists when connected and online. Nothing of another user is shown after switching | `SeerrRepositoryTest`, `SeerrViewModelsTest` |
 | Load the discovery page | Shows every list as soon as it is there, and keeps the old ones when they can't be loaded again. Returning only loads what is missing, or everything after a request or cancellation, or after 15 minutes | `SeerrRepositoryTest`, `SeerrViewModelsTest` |
 | Large titles at the top | Up to five to swipe through, if possible recommendations that can be requested. Others are used when the recommendations take longer than 3 seconds. They are others when the tab is opened again or refreshed, but stay when the user returns from a title, or a part of the page can't be loaded again. They don't move by themselves, to save data and battery | `SeerrViewModelsTest` |
 | Recommendations | Titles that are like what was watched lately in Jellyfin or requested, and like the one that is open. Works without the watched titles if Jellyfin can't tell them | `SeerrRepositoryTest`, `SeerrViewModelsTest` |
 | Browse with filters | Finds movies or shows by genre, rating, decade and length, sorted by popularity, rating or date. Keeps what also exists when the type is changed, and loads more at the end, with another try after an error | `SeerrRepositoryTest`, `SeerrViewModelsTest` |
 | Search for new titles | Starts after a short pause in typing, and loads more at the end, with another try after an error | `SeerrRepositoryTest`, `SeerrViewModelsTest` |
+| Find an actor | In Discover, in the search, in the cast of a title, or from their page in the library. Those in most of the movies that were watched lately are suggested, which Discover also works without | `SeerrRepositoryTest`, `SeerrViewModelsTest` |
+| Movies of an actor | Shows their name right away, then the movies in the library, which open in Jellyfin, other movies and shows, the best known first. Leaves out what isn't released, and where they only appear as themselves | `SeerrRepositoryTest`, `SeerrViewModelsTest` |
+| Play the movies of an actor | One after another. Starts with one that was already started, and leaves out the watched ones, unless there are no others. Plays all of them if Jellyfin can't tell | `SeerrRepositoryTest`, `SeerrViewModelsTest`, `PlaylistManagerTest` |
 | Request a movie or seasons | Offers what isn't requested or available yet, if the account is allowed to. Asks which seasons if there are several. Shows the reason when Seerr refuses it | `SeerrRepositoryTest`, `SeerrViewModelsTest` |
 | Cancel a request | Only own requests that nobody has decided about yet | `SeerrRepositoryTest`, `SeerrViewModelsTest` |
 | Open an available title | Goes to the movie or show in Jellyfin | `SeerrRepositoryTest` |

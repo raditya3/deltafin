@@ -9,6 +9,7 @@ import dev.jdtech.jellyfin.film.presentation.episode.EpisodeAction
 import dev.jdtech.jellyfin.film.presentation.episode.EpisodeViewModel
 import dev.jdtech.jellyfin.film.presentation.favorites.FavoritesViewModel
 import dev.jdtech.jellyfin.film.presentation.home.HomeAction
+import dev.jdtech.jellyfin.film.presentation.home.HomeState
 import dev.jdtech.jellyfin.film.presentation.home.HomeViewModel
 import dev.jdtech.jellyfin.film.presentation.library.LibraryAction
 import dev.jdtech.jellyfin.film.presentation.library.LibraryViewModel
@@ -42,6 +43,8 @@ import dev.jdtech.jellyfin.testing.TestServer
 import dev.jdtech.jellyfin.testing.unused
 import java.io.IOException
 import java.util.UUID
+import kotlinx.coroutines.CompletableDeferred
+import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.first
@@ -76,6 +79,11 @@ class FilmViewModelsTest {
 
     private class FakeRepository : JellyfinRepository by unused() {
         var error: Exception? = null
+        var suggestionsError: Exception? = null
+
+        /** Requests that don't get an answer until these are completed. */
+        var suggestionsAnswer = CompletableDeferred(Unit)
+        var resumeAnswer = CompletableDeferred(Unit)
         var searchItems = mixedItems
         var position = 0L
         val calls = mutableListOf<String>()
@@ -157,9 +165,16 @@ class FilmViewModelsTest {
             return load(searchItems)
         }
 
-        override suspend fun getSuggestions() = load(mixedItems)
+        override suspend fun getSuggestions(): List<FindroidItem> {
+            suggestionsAnswer.await()
+            suggestionsError?.let { throw it }
+            return load(mixedItems)
+        }
 
-        override suspend fun getResumeItems() = load(listOf<FindroidItem>(TestItems.movie()))
+        override suspend fun getResumeItems(): List<FindroidItem> {
+            resumeAnswer.await()
+            return load(listOf(TestItems.movie()))
+        }
 
         override suspend fun getUserViews() = load(emptyList<BaseItemDto>())
 
@@ -386,6 +401,71 @@ class FilmViewModelsTest {
             listOf("Test movie"),
             newState.resumeSection!!.homeSection.items.map { it.name },
         )
+    }
+
+    private fun HomeState.resumeNames() = resumeSection?.homeSection?.items?.map { it.name }
+
+    @Test
+    fun `slow suggestions don't delay the other sections`() {
+        environment.logIn()
+        repository.suggestionsAnswer = CompletableDeferred()
+        val viewModel = homeViewModel()
+
+        viewModel.loadData()
+
+        val state =
+            viewModel.state.waitFor {
+                it.resumeNames() == listOf("Test movie") && it.nextUpSection != null
+            }
+        assertTrue(state.isLoading)
+        assertNull(state.suggestionsSection)
+
+        repository.suggestionsAnswer.complete(Unit)
+
+        assertNotNull(viewModel.state.waitFor { !it.isLoading }.suggestionsSection)
+    }
+
+    @Test
+    fun `failed suggestions don't hide the other sections`() {
+        environment.logIn()
+        val error = ApiClientException("no connection")
+        repository.suggestionsError = error
+        val viewModel = homeViewModel()
+
+        viewModel.loadData()
+
+        val state = viewModel.state.waitFor { !it.isLoading && it.error != null }
+        assertSame(error, state.error)
+        assertEquals(listOf("Test movie"), state.resumeNames())
+        assertNotNull(state.nextUpSection)
+    }
+
+    @Test
+    fun `shows the started downloads until the server has answered`() {
+        environment.logIn()
+        storeStartedDownload()
+        repository.suggestionsAnswer = CompletableDeferred()
+        repository.resumeAnswer = CompletableDeferred()
+        val viewModel = homeViewModel()
+
+        viewModel.loadData()
+
+        val state = viewModel.state.waitFor { it.resumeSection != null }
+        assertEquals(listOf("Started"), state.resumeNames())
+        assertTrue(state.isLoading)
+
+        repository.resumeAnswer.complete(Unit)
+
+        viewModel.state.waitFor { it.resumeNames() == listOf("Test movie") }
+        repository.suggestionsAnswer.complete(Unit)
+        viewModel.state.waitFor { !it.isLoading }
+
+        // Loading again keeps the list of the server, instead of going back to the downloads
+        repository.resumeAnswer = CompletableDeferred()
+        viewModel.loadData()
+        runBlocking { delay(300) }
+        assertEquals(listOf("Test movie"), viewModel.state.value.resumeNames())
+        repository.resumeAnswer.complete(Unit)
     }
 
     @Test

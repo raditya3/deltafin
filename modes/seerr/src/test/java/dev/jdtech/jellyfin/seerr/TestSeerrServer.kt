@@ -125,7 +125,9 @@ class TestSeerrServer : Closeable {
                     "posterPath":"/sintel.jpg","voteAverage":7.4},
                     {"id":10,"mediaType":"tv","name":"Pioneer One","firstAirDate":"",
                     "posterPath":null,"mediaInfo":{"status":3}},
-                    {"id":11,"mediaType":"person","name":"Somebody"}]}
+                    {"id":11,"mediaType":"person","name":"Somebody"},
+                    {"id":12,"mediaType":"person","name":"Halina Reijn",
+                    "profilePath":"/halina.jpg","knownFor":[]}]}
                     """,
                 )
             path == "discover/genreslider/movie" ->
@@ -149,9 +151,14 @@ class TestSeerrServer : Closeable {
                 json(
                     """
                     {"id":10,"title":"Sintel","releaseDate":"2010-09-27","runtime":15,
-                    "overview":"A dragon","genres":[{"id":1,"name":"Fantasy"}]}
+                    "overview":"A dragon","genres":[{"id":1,"name":"Fantasy"}],
+                    "credits":{"cast":[
+                    {"id":12,"name":"Halina Reijn","character":"Sintel","profilePath":"/h.jpg"},
+                    {"id":13,"name":"Thom Hoffman","character":"Shaman"},
+                    {"id":12,"name":"Halina Reijn","character":"Narrator"}],"crew":[]}}
                     """,
                 )
+            path == "person/12/combined_credits" -> json(FILMOGRAPHY)
             path == "tv/20" -> json(SHOW)
             path == "request" && request.method == "POST" -> json("""{"id":1}""", 201)
             path == "request" ->
@@ -170,6 +177,31 @@ class TestSeerrServer : Closeable {
 
     private companion object {
         const val EMPTY_PAGE = """{"page":1,"totalPages":1,"results":[]}"""
+
+        /** Movies 1 and 2 are available, 3 is requested, and 4 to 7 aren't shown. */
+        const val FILMOGRAPHY =
+            """
+            {"id":12,"crew":[{"id":99,"mediaType":"movie","title":"Directed","job":"Director"}],
+            "cast":[
+            {"id":1,"mediaType":"movie","title":"Small","releaseDate":"2001-01-01","voteCount":5,
+            "character":"A","mediaInfo":{"status":5,
+            "jellyfinMediaId":"00000000000000000000000000000001"}},
+            {"id":2,"mediaType":"movie","title":"Large","releaseDate":"2002-01-01","voteCount":900,
+            "character":"B","mediaInfo":{"status":5,
+            "jellyfinMediaId":"00000000000000000000000000000002"}},
+            {"id":3,"mediaType":"movie","title":"Missing","releaseDate":"2003-01-01",
+            "voteCount":50,"character":"C","mediaInfo":{"status":2}},
+            {"id":3,"mediaType":"movie","title":"Missing","releaseDate":"2003-01-01",
+            "voteCount":50,"character":"D"},
+            {"id":4,"mediaType":"movie","title":"Future","releaseDate":"2999-01-01","character":"E"},
+            {"id":5,"mediaType":"movie","title":"No date","releaseDate":"","character":"F"},
+            {"id":6,"mediaType":"movie","title":"Documentary","releaseDate":"2004-01-01",
+            "character":"Self - Actor"},
+            {"id":7,"mediaType":"tv","name":"Talk show","firstAirDate":"2004-01-01",
+            "character":"Self"},
+            {"id":1,"mediaType":"tv","name":"Show","firstAirDate":"2005-01-01",
+            "character":"Selfridge"}]}
+            """
 
         /** Season 1 is available, 2 is requested, 3 was declined and 4 is unknown. */
         const val SHOW =

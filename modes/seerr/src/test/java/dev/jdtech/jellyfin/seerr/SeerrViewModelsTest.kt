@@ -5,12 +5,14 @@ import dev.jdtech.jellyfin.models.UiText
 import dev.jdtech.jellyfin.seerr.domain.SeerrAccountType
 import dev.jdtech.jellyfin.seerr.domain.SeerrConnection
 import dev.jdtech.jellyfin.seerr.domain.SeerrDetails
+import dev.jdtech.jellyfin.seerr.domain.SeerrFilmography
 import dev.jdtech.jellyfin.seerr.domain.SeerrFilter
 import dev.jdtech.jellyfin.seerr.domain.SeerrGenre
 import dev.jdtech.jellyfin.seerr.domain.SeerrLength
 import dev.jdtech.jellyfin.seerr.domain.SeerrList
 import dev.jdtech.jellyfin.seerr.domain.SeerrMedia
 import dev.jdtech.jellyfin.seerr.domain.SeerrMediaType
+import dev.jdtech.jellyfin.seerr.domain.SeerrPerson
 import dev.jdtech.jellyfin.seerr.domain.SeerrRecommendation
 import dev.jdtech.jellyfin.seerr.domain.SeerrRepository
 import dev.jdtech.jellyfin.seerr.domain.SeerrSearchPage
@@ -22,6 +24,7 @@ import dev.jdtech.jellyfin.seerr.presentation.connect.SeerrConnectViewModel
 import dev.jdtech.jellyfin.seerr.presentation.details.SeerrDetailsAction
 import dev.jdtech.jellyfin.seerr.presentation.details.SeerrDetailsViewModel
 import dev.jdtech.jellyfin.seerr.presentation.discover.DiscoverViewModel
+import dev.jdtech.jellyfin.seerr.presentation.person.SeerrPersonViewModel
 import dev.jdtech.jellyfin.seerr.presentation.search.SeerrSearchViewModel
 import dev.jdtech.jellyfin.testing.MainDispatcherRule
 import java.io.IOException
@@ -422,6 +425,94 @@ class SeerrViewModelsTest {
         assertEquals(2, count)
     }
 
+    @Test
+    fun `shows the watched actors, and tries again when they are missing`() {
+        repository.lists[SeerrList.TRENDING] = { listOf(media(1)) }
+        repository.actors = { throw IOException() }
+        val viewModel = DiscoverViewModel(repository)
+        viewModel.load()
+        assertTrue(viewModel.state.value.actors.isEmpty())
+        // The page doesn't depend on them
+        assertNull(viewModel.state.value.error)
+        assertEquals(1, viewModel.state.value.sections.size)
+
+        repository.actors = { listOf(ACTOR) }
+        viewModel.load()
+        assertEquals(listOf(ACTOR), viewModel.state.value.actors)
+
+        // They belong to the user who has watched them
+        repository.userId = UUID.randomUUID()
+        repository.actors = { throw IOException() }
+        viewModel.load()
+        assertTrue(viewModel.state.value.actors.isEmpty())
+    }
+
+    // Actors
+
+    private val library =
+        listOf(1, 2).map {
+            media(it, SeerrStatus.AVAILABLE).copy(jellyfinId = UUID(0, it.toLong()))
+        }
+
+    @Test
+    fun `loads the movies of an actor again after a request`() {
+        repository.filmography = { throw IOException() }
+        val viewModel = SeerrPersonViewModel(repository)
+        viewModel.load(12)
+        assertError(R.string.seerr_error_unreachable, viewModel.state.value.error)
+
+        repository.filmography = { SeerrFilmography(library) }
+        viewModel.load(12)
+        assertNull(viewModel.state.value.error)
+        assertEquals(library, viewModel.state.value.filmography?.library)
+
+        val calls = repository.calls
+        viewModel.load(12)
+        assertEquals(calls, repository.calls)
+        repository.changes++
+        viewModel.load(12)
+        assertEquals(calls + 1, repository.calls)
+    }
+
+    @Test
+    fun `plays the movies of an actor that are left`() = runTest {
+        repository.filmography = { SeerrFilmography(library, otherMovies = listOf(media(3))) }
+        val viewModel = SeerrPersonViewModel(repository)
+        viewModel.play()
+        assertFalse("There is nothing yet", viewModel.state.value.isPreparing)
+        viewModel.load(12)
+
+        repository.playlistGate = CompletableDeferred()
+        viewModel.play()
+        assertTrue(viewModel.state.value.isPreparing)
+        // A second tap doesn't matter
+        viewModel.play()
+        repository.playlistGate?.complete(Unit)
+        advanceUntilIdle()
+        assertEquals(listOf(library.map { it.jellyfinId }), repository.playlists)
+        assertEquals(listOf(UUID(0, 2)), viewModel.state.value.playlist)
+        assertFalse(viewModel.state.value.isPreparing)
+
+        viewModel.onPlaylistStarted()
+        assertNull(viewModel.state.value.playlist)
+    }
+
+    @Test
+    fun `doesn't play an actor after the user has left`() = runTest {
+        repository.filmography = { SeerrFilmography(library) }
+        val viewModel = SeerrPersonViewModel(repository)
+        viewModel.load(12)
+        repository.playlistGate = CompletableDeferred()
+        viewModel.play()
+
+        viewModel.load(12)
+        repository.playlistGate?.complete(Unit)
+        advanceUntilIdle()
+
+        assertNull(viewModel.state.value.playlist)
+        assertFalse(viewModel.state.value.isPreparing)
+    }
+
     // Browse
 
     @Test
@@ -564,6 +655,27 @@ class SeerrViewModelsTest {
         assertEquals(1, viewModel.state.value.items.size)
     }
 
+    @Test
+    fun `finds people with the first results`() = runTest {
+        repository.pages = mapOf(1 to listOf(media(1)), 2 to listOf(media(2)))
+        repository.people = listOf(ACTOR)
+        val viewModel = SeerrSearchViewModel(repository)
+        viewModel.search("halina")
+        advanceUntilIdle()
+        assertEquals(listOf(ACTOR), viewModel.state.value.people)
+
+        // Nothing above the titles changes while the user scrolls
+        repository.people = listOf(ACTOR.copy(id = 13))
+        viewModel.loadMore()
+        advanceUntilIdle()
+        assertEquals(listOf(ACTOR), viewModel.state.value.people)
+
+        repository.error = IOException()
+        viewModel.search("other")
+        advanceUntilIdle()
+        assertTrue(viewModel.state.value.people.isEmpty())
+    }
+
     // Details
 
     @Test
@@ -634,6 +746,11 @@ class SeerrViewModelsTest {
         var ownRequests = emptyList<SeerrMedia>()
         var recommendations: (List<SeerrMedia>) -> List<SeerrRecommendation> = { emptyList() }
         var genres: () -> List<SeerrGenre> = { emptyList() }
+        var actors: () -> List<SeerrPerson> = { emptyList() }
+        var people = emptyList<SeerrPerson>()
+        var filmography: () -> SeerrFilmography = { SeerrFilmography() }
+        var playlistGate: CompletableDeferred<Unit>? = null
+        val playlists = mutableListOf<List<UUID>>()
         var similar: () -> List<SeerrMedia> = { emptyList() }
         val filters = mutableListOf<Pair<SeerrFilter, Int>>()
         val lists = mutableMapOf<SeerrList, () -> List<SeerrMedia>>()
@@ -678,7 +795,7 @@ class SeerrViewModelsTest {
         override suspend fun search(query: String, page: Int): SeerrSearchPage {
             failIfNeeded()
             searches += query to page
-            return SeerrSearchPage(pages[page].orEmpty(), hasMore = page + 1 in pages)
+            return SeerrSearchPage(pages[page].orEmpty(), hasMore = page + 1 in pages, people)
         }
 
         override suspend fun getFiltered(filter: SeerrFilter, page: Int): SeerrSearchPage {
@@ -698,6 +815,23 @@ class SeerrViewModelsTest {
             failIfNeeded()
             recommendationsGate?.await()
             return recommendations(requests())
+        }
+
+        override suspend fun getWatchedActors(): List<SeerrPerson> {
+            failIfNeeded()
+            return actors()
+        }
+
+        override suspend fun getFilmography(personId: Int): SeerrFilmography {
+            failIfNeeded()
+            return filmography()
+        }
+
+        /** The first one is watched. */
+        override suspend fun getPlaylist(movieIds: List<UUID>): List<UUID> {
+            playlists += movieIds
+            playlistGate?.await()
+            return movieIds.drop(1)
         }
 
         override suspend fun getSimilar(type: SeerrMediaType, id: Int) = similar()
@@ -734,5 +868,6 @@ class SeerrViewModelsTest {
 
     private companion object {
         val MOVIE = SeerrMediaType.MOVIE
+        val ACTOR = SeerrPerson(12, "Halina Reijn", null)
     }
 }

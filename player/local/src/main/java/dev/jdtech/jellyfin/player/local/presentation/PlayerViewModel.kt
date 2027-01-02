@@ -212,7 +212,13 @@ constructor(
                 .build()
     }
 
-    fun initializePlayer(itemId: UUID, itemKind: String, startFromBeginning: Boolean) {
+    /** @param movieIds If [itemId] is the first of several movies to play one after another. */
+    fun initializePlayer(
+        itemId: UUID,
+        itemKind: String,
+        startFromBeginning: Boolean,
+        movieIds: List<UUID> = emptyList(),
+    ) {
         player.addListener(this)
         player.addAnalyticsListener(
             object : AnalyticsListener {
@@ -238,6 +244,7 @@ constructor(
                         itemKind = BaseItemKind.fromName(itemKind),
                         mediaSourceIndex = null,
                         startFromBeginning = startFromBeginning,
+                        movieIds = movieIds,
                     )
                 } catch (e: Exception) {
                     Timber.e(e)
@@ -743,7 +750,9 @@ constructor(
 
     private fun getSkipButtonTextStringId(segment: FindroidSegment): Int {
         return when (shouldSkipToNextEpisode(segment)) {
-            true -> R.string.player_controls_next_episode
+            true ->
+                if (currentItem.value?.indexNumber == null) R.string.player_controls_next_movie
+                else R.string.player_controls_next_episode
             false ->
                 when (segment.type) {
                     FindroidSegmentType.INTRO -> R.string.player_controls_skip_intro

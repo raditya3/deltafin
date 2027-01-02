@@ -19,6 +19,7 @@
     <string name="player_controls_skip_intro">Skip intro</string>
     <string name="player_controls_skip_outro">Skip outro</string>
     <string name="player_controls_next_episode">Next episode</string>
+    <string name="player_controls_next_movie">Next movie</string>
     <string name="player_controls_skip_recap">Skip recap</string>
     <string name="player_controls_skip_preview">Skip preview</string>
     <string name="player_controls_skip_commercial">Skip commercial</string>
