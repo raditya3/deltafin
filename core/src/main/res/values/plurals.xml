@@ -24,4 +24,8 @@
         <item quantity="one">%d episode failed. Tap download to try again</item>
         <item quantity="other">%d episodes failed. Tap download to try again</item>
     </plurals>
+    <plurals name="delete_downloads_episodes">
+        <item quantity="one">Delete %d episode</item>
+        <item quantity="other">Delete %d episodes</item>
+    </plurals>
 </resources>

@@ -241,6 +241,16 @@ interface ServerDatabaseDao {
 
     @Query("DELETE FROM userdata WHERE itemId = :itemId") suspend fun deleteUserData(itemId: UUID)
 
+    /** Keeps what the server doesn't know yet, see [getUserDataToBeSynced]. */
+    @Query("DELETE FROM userdata WHERE itemId = :itemId AND toBeSynced = 0")
+    suspend fun deleteSyncedUserData(itemId: UUID)
+
+    /** Of movies and episodes, also when they have been deleted from the device. */
+    @Query(
+        "SELECT * FROM userdata WHERE userId = :userId AND toBeSynced = 1 AND itemId NOT IN (SELECT id FROM shows UNION ALL SELECT id FROM seasons)",
+    )
+    suspend fun getUserDataToBeSynced(userId: UUID): List<FindroidUserDataDto>
+
     @Query("SELECT * FROM userdata WHERE userId = :userId AND itemId = :itemId AND toBeSynced = 1")
     suspend fun getUserDataToBeSynced(userId: UUID, itemId: UUID): FindroidUserDataDto?
 

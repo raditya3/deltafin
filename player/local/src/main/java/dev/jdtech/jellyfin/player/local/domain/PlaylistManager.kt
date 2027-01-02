@@ -33,6 +33,8 @@ import timber.log.Timber
 class PlaylistManager @Inject internal constructor(private val localFallback: LocalFallback) {
     private var startItem: FindroidItem? = null
     private var items: List<FindroidItem> = emptyList()
+    /** Movies that are played one after another. Each is only loaded when it's nearly its turn. */
+    private var movieIds: List<UUID> = emptyList()
     private val playerItems: MutableList<PlayerItem> = mutableListOf()
     var currentItemIndex: Int = 0
 
@@ -41,7 +43,9 @@ class PlaylistManager @Inject internal constructor(private val localFallback: Lo
         itemKind: BaseItemKind,
         mediaSourceIndex: Int? = null,
         startFromBeginning: Boolean = false,
+        movieIds: List<UUID> = emptyList(),
     ): PlayerItem? = localFallback.load { repository ->
+        this.movieIds = movieIds.ifEmpty { listOf(itemId) }
         getInitialItem(repository, itemId, itemKind, mediaSourceIndex, startFromBeginning)
     }
 
@@ -138,11 +142,12 @@ class PlaylistManager @Inject internal constructor(private val localFallback: Lo
 
         startItem = initialItem
 
-        currentItemIndex = items.indexOfFirst { it.id == initialItem.id }
+        setCurrentMediaItemIndex(initialItem.id)
 
         val playbackPosition =
             if (!startFromBeginning) initialItem.playbackPositionTicks.div(10000) else 0
         val playerItem = initialItem.toPlayerItem(repository, mediaSourceIndex, playbackPosition)
+        playerItems.clear()
         playerItems.add(playerItem)
 
         return playerItem
@@ -154,7 +159,7 @@ class PlaylistManager @Inject internal constructor(private val localFallback: Lo
         val itemIndex = currentItemIndex - 1
         val playerItem =
             when (startItem) {
-                is FindroidMovie -> null
+                is FindroidMovie -> getMovie(itemIndex)
                 is FindroidEpisode -> {
                     if (currentItemIndex == 0) {
                         null
@@ -188,7 +193,7 @@ class PlaylistManager @Inject internal constructor(private val localFallback: Lo
         val itemIndex = currentItemIndex + 1
         val playerItem =
             when (startItem) {
-                is FindroidMovie -> null
+                is FindroidMovie -> getMovie(itemIndex)
                 is FindroidEpisode -> {
                     if (currentItemIndex == items.lastIndex) {
                         null
@@ -217,7 +222,21 @@ class PlaylistManager @Inject internal constructor(private val localFallback: Lo
     }
 
     fun setCurrentMediaItemIndex(itemId: UUID) {
-        currentItemIndex = items.indexOfFirst { it.id == itemId }
+        currentItemIndex =
+            if (startItem is FindroidMovie) movieIds.indexOf(itemId)
+            else items.indexOfFirst { it.id == itemId }
+    }
+
+    /** Null if there is none, or if it was already returned. */
+    private suspend fun getMovie(index: Int): PlayerItem? {
+        val id = movieIds.getOrNull(index) ?: return null
+        if (playerItems.any { it.itemId == id }) return null
+        return try {
+            localFallback.load { it.getMovie(id).toPlayerItem(it, null, 0L) }
+        } catch (e: Exception) {
+            Timber.e("Failed to retrieve movie: $e")
+            null
+        }
     }
 
     private suspend fun FindroidItem.toPlayerItem(

@@ -39,9 +39,12 @@ import androidx.compose.ui.tooling.preview.PreviewScreenSizes
 import androidx.compose.ui.unit.dp
 import androidx.core.graphics.toColorInt
 import androidx.hilt.lifecycle.viewmodel.compose.hiltViewModel
+import androidx.lifecycle.compose.LifecycleResumeEffect
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import dev.jdtech.jellyfin.PlayerActivity
 import dev.jdtech.jellyfin.core.R as CoreR
+import dev.jdtech.jellyfin.core.presentation.downloader.DeleteDownloadsAction
+import dev.jdtech.jellyfin.core.presentation.downloader.DeleteDownloadsViewModel
 import dev.jdtech.jellyfin.core.presentation.downloader.EpisodeDownloadAction
 import dev.jdtech.jellyfin.core.presentation.downloader.EpisodeDownloadState
 import dev.jdtech.jellyfin.core.presentation.downloader.EpisodeDownloadViewModel
@@ -51,6 +54,7 @@ import dev.jdtech.jellyfin.film.presentation.show.ShowState
 import dev.jdtech.jellyfin.film.presentation.show.ShowViewModel
 import dev.jdtech.jellyfin.models.FindroidItem
 import dev.jdtech.jellyfin.presentation.film.components.ActorsRow
+import dev.jdtech.jellyfin.presentation.film.components.DeleteDownloads
 import dev.jdtech.jellyfin.presentation.film.components.Direction
 import dev.jdtech.jellyfin.presentation.film.components.EpisodeDownloadSection
 import dev.jdtech.jellyfin.presentation.film.components.InfoText
@@ -64,6 +68,7 @@ import dev.jdtech.jellyfin.presentation.theme.FindroidTheme
 import dev.jdtech.jellyfin.presentation.theme.spacings
 import dev.jdtech.jellyfin.presentation.utils.LocalOfflineMode
 import dev.jdtech.jellyfin.presentation.utils.rememberSafePadding
+import dev.jdtech.jellyfin.utils.ObserveAsEvents
 import dev.jdtech.jellyfin.utils.getShowDateString
 import java.util.UUID
 import org.jellyfin.sdk.model.api.BaseItemKind
@@ -77,15 +82,28 @@ fun ShowScreen(
     navigateToPerson: (personId: UUID) -> Unit,
     viewModel: ShowViewModel = hiltViewModel(),
     downloadViewModel: EpisodeDownloadViewModel = hiltViewModel(),
+    deleteViewModel: DeleteDownloadsViewModel = hiltViewModel(),
 ) {
     val context = LocalContext.current
     val uriHandler = LocalUriHandler.current
 
     val state by viewModel.state.collectAsStateWithLifecycle()
     val downloadState by downloadViewModel.state.collectAsStateWithLifecycle()
+    val deleteState by deleteViewModel.state.collectAsStateWithLifecycle()
+    val isOfflineMode = LocalOfflineMode.current
 
     LaunchedEffect(true) { viewModel.loadShow(showId = showId) }
     LaunchedEffect(showId) { downloadViewModel.observe(showId) }
+    ObserveAsEvents(deleteViewModel.events) { event ->
+        // Offline mode only knows what is on the device
+        if (event.isEverything && isOfflineMode) navigateBack()
+        else viewModel.loadShow(showId = showId)
+    }
+    // The last episode was deleted on the screen above this one
+    LifecycleResumeEffect(state.error, isOfflineMode) {
+        if (state.error != null && isOfflineMode) navigateBack()
+        onPauseOrDispose {}
+    }
 
     ShowScreenLayout(
         state = state,
@@ -114,7 +132,9 @@ fun ShowScreen(
         },
         downloadState = downloadState,
         onDownloadAction = downloadViewModel::onAction,
+        onDeleteAction = deleteViewModel::onAction,
     )
+    DeleteDownloads(state = deleteState, onAction = deleteViewModel::onAction)
 }
 
 @Composable
@@ -123,6 +143,7 @@ private fun ShowScreenLayout(
     onAction: (ShowAction) -> Unit,
     downloadState: EpisodeDownloadState = EpisodeDownloadState(),
     onDownloadAction: (EpisodeDownloadAction) -> Unit = {},
+    onDeleteAction: (DeleteDownloadsAction) -> Unit = {},
 ) {
     val isOfflineMode = LocalOfflineMode.current
     val safePadding = rememberSafePadding()
@@ -229,6 +250,12 @@ private fun ShowScreenLayout(
                             { onDownloadAction(EpisodeDownloadAction.Open(show.id)) }.takeIf {
                                 !isOfflineMode && state.seasons.isNotEmpty()
                             },
+                        onDeleteDownloadsClick = {
+                                onDeleteAction(
+                                    DeleteDownloadsAction.Open(show.id, show.name),
+                                )
+                            }
+                                .takeIf { downloadState.progress.downloadedIds.isNotEmpty() },
                     )
                     EpisodeDownloadSection(
                         state = downloadState,

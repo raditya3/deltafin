@@ -65,6 +65,7 @@ import dev.jdtech.jellyfin.presentation.film.ShowScreen
 import dev.jdtech.jellyfin.presentation.seerr.DiscoverScreen
 import dev.jdtech.jellyfin.presentation.seerr.SeerrConnectScreen
 import dev.jdtech.jellyfin.presentation.seerr.SeerrDetailsScreen
+import dev.jdtech.jellyfin.presentation.seerr.SeerrPersonScreen
 import dev.jdtech.jellyfin.presentation.settings.AboutScreen
 import dev.jdtech.jellyfin.presentation.settings.SettingsScreen
 import dev.jdtech.jellyfin.presentation.setup.addresses.ServerAddressesScreen
@@ -77,6 +78,7 @@ import dev.jdtech.jellyfin.presentation.setup.welcome.WelcomeScreen
 import dev.jdtech.jellyfin.presentation.utils.LocalOfflineMode
 import dev.jdtech.jellyfin.seerr.R as SeerrR
 import dev.jdtech.jellyfin.seerr.domain.SeerrMediaType
+import dev.jdtech.jellyfin.seerr.domain.SeerrPerson
 import dev.jdtech.jellyfin.seerr.presentation.SeerrAvailabilityViewModel
 import dev.jdtech.jellyfin.settings.R as SettingsR
 import dev.jdtech.jellyfin.setup.presentation.permission.PermissionAction
@@ -599,6 +601,7 @@ private fun EntryProviderScope<NavKey>.mainEntries(
                         item,
                     )
                 },
+            onDiscoverClick = resumedAction { person -> navigateToPerson(navigator, person) },
         )
     }
     entry<SettingsRoute> { key ->
@@ -627,6 +630,7 @@ private fun EntryProviderScope<NavKey>.seerrEntries(
                 resumedAction { media ->
                     navigator.navigate(SeerrDetailsRoute(type = media.type, id = media.id))
                 },
+            onPersonClick = resumedAction { person -> navigateToPerson(navigator, person) },
             onConnectClick = dropUnlessResumed { navigator.navigate(SeerrConnectRoute) },
             librarySearch = librarySearch,
         )
@@ -654,9 +658,31 @@ private fun EntryProviderScope<NavKey>.seerrEntries(
                     // Similar titles often lead back to one that is already open
                     navigator.navigateOrReuse(SeerrDetailsRoute(type = media.type, id = media.id))
                 },
+            onPersonClick = resumedAction { person -> navigateToPerson(navigator, person) },
+        )
+    }
+    entry<SeerrPersonRoute> { key ->
+        SeerrPersonScreen(
+            person = SeerrPerson(id = key.id, name = key.name, imageUrl = key.imageUrl),
+            navigateBack = dropUnlessResumed { navigator.goBack() },
+            navigateHome = dropUnlessResumed { navigator.navigateHome() },
+            onMediaClick =
+                resumedAction { media ->
+                    val movieId = media.jellyfinId?.takeIf { media.type == SeerrMediaType.MOVIE }
+                    // A show can have seasons that are still missing, so it isn't opened directly
+                    if (movieId != null) navigator.navigate(MovieRoute(movieId.toString()))
+                    else
+                        navigator.navigateOrReuse(
+                            SeerrDetailsRoute(type = media.type, id = media.id),
+                        )
+                },
         )
     }
 }
+
+/** The titles of an actor often lead back to one that is already open. */
+private fun navigateToPerson(navigator: Navigator, person: SeerrPerson) =
+    navigator.navigateOrReuse(SeerrPersonRoute(person.id, person.name, person.imageUrl))
 
 private fun navigateToItem(navigator: Navigator, item: FindroidItem) {
     when (item) {

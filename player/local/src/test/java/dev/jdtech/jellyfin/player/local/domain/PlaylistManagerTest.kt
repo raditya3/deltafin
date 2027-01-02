@@ -198,6 +198,26 @@ class PlaylistManagerTest {
     }
 
     @Test
+    fun `plays several movies one after another`() = runBlocking {
+        val ids = (1L..2L).map { UUID(3, it) }
+        val first = playlist.getInitialItem(ids[0], BaseItemKind.MOVIE, movieIds = ids)
+        assertEquals(ids[0], first!!.itemId)
+        assertEquals("Continues the first one", 5, first.playbackPosition)
+        assertNull(playlist.getPreviousPlayerItem())
+
+        val second = playlist.getNextPlayerItem()
+        assertEquals(ids[1], second!!.itemId)
+        assertEquals(0, second.playbackPosition)
+        assertNull("Already in the playlist", playlist.getNextPlayerItem())
+        playlist.setCurrentMediaItemIndex(ids[1])
+        assertNull(playlist.getNextPlayerItem())
+
+        // A single movie that is played afterwards has nothing to do with them
+        playMovie()
+        assertNull(playlist.getNextPlayerItem())
+    }
+
+    @Test
     fun `starts a show with the next episode, and a season with the first`() = runBlocking {
         nextUp = episodes[1]
         val show = playlist.getInitialItem(TestItems.SHOW_ID, BaseItemKind.SERIES)

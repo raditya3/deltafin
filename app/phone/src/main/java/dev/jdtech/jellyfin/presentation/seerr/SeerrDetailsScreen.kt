@@ -42,6 +42,7 @@ import dev.jdtech.jellyfin.presentation.seerr.components.SeerrButton
 import dev.jdtech.jellyfin.presentation.seerr.components.SeerrError
 import dev.jdtech.jellyfin.presentation.seerr.components.SeerrFacts
 import dev.jdtech.jellyfin.presentation.seerr.components.SeerrHero
+import dev.jdtech.jellyfin.presentation.seerr.components.SeerrPersonRow
 import dev.jdtech.jellyfin.presentation.seerr.components.SeerrRow
 import dev.jdtech.jellyfin.presentation.seerr.components.SeerrSeasonRow
 import dev.jdtech.jellyfin.presentation.seerr.components.SeerrSeasonSheet
@@ -57,6 +58,7 @@ import dev.jdtech.jellyfin.seerr.R as SeerrR
 import dev.jdtech.jellyfin.seerr.domain.SeerrDetails
 import dev.jdtech.jellyfin.seerr.domain.SeerrMedia
 import dev.jdtech.jellyfin.seerr.domain.SeerrMediaType
+import dev.jdtech.jellyfin.seerr.domain.SeerrPerson
 import dev.jdtech.jellyfin.seerr.domain.SeerrSeason
 import dev.jdtech.jellyfin.seerr.presentation.details.SeerrDetailsAction
 import dev.jdtech.jellyfin.seerr.presentation.details.SeerrDetailsState
@@ -71,6 +73,7 @@ fun SeerrDetailsScreen(
     navigateHome: () -> Unit,
     navigateToLibrary: (jellyfinId: UUID) -> Unit,
     onMediaClick: (SeerrMedia) -> Unit,
+    onPersonClick: (SeerrPerson) -> Unit,
     viewModel: SeerrDetailsViewModel = hiltViewModel(),
 ) {
     val state by viewModel.state.collectAsStateWithLifecycle()
@@ -85,6 +88,7 @@ fun SeerrDetailsScreen(
                 is SeerrDetailsAction.OnHomeClick -> navigateHome()
                 is SeerrDetailsAction.OnOpenClick -> navigateToLibrary(action.jellyfinId)
                 is SeerrDetailsAction.OnSimilarClick -> onMediaClick(action.media)
+                is SeerrDetailsAction.OnPersonClick -> onPersonClick(action.person)
                 else -> Unit
             }
             viewModel.onAction(action)
@@ -136,15 +140,25 @@ private fun SeerrDetailsScreenLayout(
                     OverviewText(text = details.media.overview, maxCollapsedLines = 4)
                     if (details.seasons.isNotEmpty()) Seasons(details.seasons)
                 }
+                val rowPadding =
+                    PaddingValues(
+                        start = safePadding.start + MaterialTheme.spacings.default,
+                        end = safePadding.end + MaterialTheme.spacings.default,
+                    )
+                if (details.cast.isNotEmpty()) {
+                    SeerrPersonRow(
+                        title = stringResource(SeerrR.string.seerr_section_cast),
+                        people = details.cast,
+                        padding = rowPadding,
+                        onPersonClick = { onAction(SeerrDetailsAction.OnPersonClick(it)) },
+                    )
+                    Spacer(modifier = Modifier.height(MaterialTheme.spacings.default))
+                }
                 if (state.similar.isNotEmpty()) {
                     SeerrRow(
                         title = stringResource(SeerrR.string.seerr_section_similar),
                         items = state.similar,
-                        padding =
-                            PaddingValues(
-                                start = safePadding.start + MaterialTheme.spacings.default,
-                                end = safePadding.end + MaterialTheme.spacings.default,
-                            ),
+                        padding = rowPadding,
                         onMediaClick = { onAction(SeerrDetailsAction.OnSimilarClick(it)) },
                     )
                 }
