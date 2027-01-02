@@ -4,6 +4,7 @@ import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
 import dagger.hilt.android.lifecycle.HiltViewModel
 import dev.jdtech.jellyfin.core.R as CoreR
+import dev.jdtech.jellyfin.download.DownloadSpeeds
 import dev.jdtech.jellyfin.download.EpisodeDownloads
 import dev.jdtech.jellyfin.models.UiText
 import java.util.UUID
@@ -12,14 +13,19 @@ import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.asStateFlow
+import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.launch
 import timber.log.Timber
 
 /** Downloads several episodes of a show or season at once. */
 @HiltViewModel
-class EpisodeDownloadViewModel @Inject constructor(private val episodeDownloads: EpisodeDownloads) :
-    ViewModel() {
+class EpisodeDownloadViewModel
+@Inject
+constructor(
+    private val episodeDownloads: EpisodeDownloads,
+    private val speeds: DownloadSpeeds,
+) : ViewModel() {
     private val _state = MutableStateFlow(EpisodeDownloadState())
     val state = _state.asStateFlow()
 
@@ -73,6 +79,7 @@ class EpisodeDownloadViewModel @Inject constructor(private val episodeDownloads:
                 val choices = episodeDownloads.loadChoices(action.showId, action.seasonId)
                 val volumes = episodeDownloads.getVolumes()
                 val isWaitingForWifi = episodeDownloads.isWaitingForWifi()
+                val estimates = speeds.observe().first()
                 updateSheet {
                     it.copy(
                         choices = choices,
@@ -80,6 +87,7 @@ class EpisodeDownloadViewModel @Inject constructor(private val episodeDownloads:
                         volumes = volumes,
                         storageIndex = volumes.firstOrNull()?.index ?: 0,
                         isWaitingForWifi = isWaitingForWifi,
+                        estimates = estimates,
                     )
                 }
             } catch (e: CancellationException) {

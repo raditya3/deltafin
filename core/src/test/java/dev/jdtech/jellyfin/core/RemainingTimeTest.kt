@@ -52,6 +52,15 @@ class RemainingTimeTest {
     }
 
     @Test
+    fun `an estimate isn't more exact than it can be`() {
+        val minutes =
+            mapOf(0.1 to 1, 7.4 to 7, 23.0 to 25, 89.0 to 90, 130.0 to 135, 1000.0 to 1020)
+        for ((exact, rounded) in minutes) {
+            assertEquals(rounded, roundToMinutes((exact * 60_000).toLong()))
+        }
+    }
+
+    @Test
     fun `is not known while nothing is downloaded`() {
         update(0, 0)
         update(10, 100)

@@ -1,7 +1,6 @@
 package dev.jdtech.jellyfin.presentation.film.components
 
 import androidx.compose.foundation.clickable
-import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxWidth
@@ -37,16 +36,13 @@ fun StorageSelectionDialog(
             modifier = Modifier.fillMaxWidth().padding(bottom = MaterialTheme.spacings.default),
         ) {
             state.plan?.let { plan ->
-                Row(
+                Column(
                     modifier =
                         Modifier.fillMaxWidth()
                             .padding(horizontal = MaterialTheme.spacings.default),
-                    horizontalArrangement = Arrangement.SpaceBetween,
-                    verticalAlignment = Alignment.CenterVertically,
                 ) {
                     Text(
-                        text = describe(plan),
-                        modifier = Modifier.weight(1f),
+                        text = describe(plan, estimatedMillis = state.estimatedMillis),
                         color = MaterialTheme.colorScheme.onSurfaceVariant,
                         style = MaterialTheme.typography.bodyMedium,
                     )

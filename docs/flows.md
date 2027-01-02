@@ -55,6 +55,7 @@ If you change a flow, change its row and its tests as well.
 | The server would draw subtitles into the picture | It's told not to. They couldn't be turned off, would be shown twice, and the server would need minutes before it starts | `ConversionFlowTest` |
 | Choose subtitles of a smaller video | Only those that are there, without an empty entry | `PiecesDataSourceTest` |
 | Time left | Shown on the card once the speed is known. For a smaller video it follows from the length that is loaded, because the size of the rest is unknown | `RemainingTimeTest` |
+| Compare the time of both sizes | The card, the choice of the storage and the sheet for episodes say about how long the original and the smaller version take. It follows from the speed of earlier downloads from the same server, separately for Wi-Fi and mobile data, for each size, and for videos above Full HD. Nothing is shown until there was one, and the server isn't asked for it | `DownloadSpeedsTest`, `DownloaderViewModelTest`, `EpisodeDownloadViewModelTest`, `ConversionFlowTest`, `RemainingTimeTest` |
 | Connection is lost | Continues at the same byte, never from the beginning | `ResumableFileDownloaderTest`, `DownloadFlowTest` |
 | App is closed or killed | The remaining downloads are scheduled again. The file is checked against the last safe position | `DownloadSchedulerTest`, `ResumableFileDownloaderTest` |
 | File changes on the server | Starts over instead of mixing two versions | `ResumableFileDownloaderTest`, `MediaIndexDownloaderTest` |

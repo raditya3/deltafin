@@ -27,12 +27,14 @@ import timber.log.Timber
  * @property version Identifies the original.
  * @property address Where the conversion is described, without the login.
  * @property audioIndex The language that is kept, the server only converts one.
+ * @property isLarge The original is larger than Full HD, which takes the server much longer.
  */
 internal data class ServerConversion(
     val version: String,
     val address: HttpUrl,
     val audioIndex: Int?,
     val runtimeMicros: Long,
+    val isLarge: Boolean,
 ) {
     /** The same conversion is continued as long as [sessionId] is the same. */
     fun withSession(sessionId: String, audioIndex: Int?): ServerConversion {
@@ -139,6 +141,11 @@ internal class ConversionClient(private val session: DownloadSession, client: Ok
                 ),
             audioIndex = source.findAudioIndex(language),
             runtimeMicros = runtimeTicks / 10,
+            isLarge =
+                source.mediaStreams
+                    .orEmpty()
+                    .firstOrNull { it.type == MediaStreamType.VIDEO }
+                    .let { isLargeVideo(it?.width, it?.height) },
         )
     }
 

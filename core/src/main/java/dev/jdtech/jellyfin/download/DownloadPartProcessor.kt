@@ -60,6 +60,7 @@ constructor(
     private val sessionFactory: DownloadSessionFactory,
     private val storage: DownloadStorage,
     private val notifications: DownloadNotifications,
+    private val speeds: DownloadSpeeds,
 ) : DownloadPartProcessor {
     private val downloader = ResumableFileDownloader(client)
     private val indexDownloader = MediaIndexDownloader(client)
@@ -265,6 +266,7 @@ constructor(
                             quality = quality,
                             language = session.audioLanguage,
                         ) ?: return DownloadStep.Failed(DownloadError.CONVERSION_FAILED)
+                    val speed = speeds.measure(download.serverId, quality, conversion.isLarge)
                     val result =
                         ConversionDownloader(server).download(
                             conversion = conversion,
@@ -273,6 +275,7 @@ constructor(
                             estimatedBytes = quality.maxBytes(conversion.runtimeMicros * 10),
                         ) { progress ->
                             if (progress.downloadedBytes > download.downloadedBytes) onProgress()
+                            speed.update(progress.availableMicros / 1_000_000.0)
                             saveProgress(
                                 download,
                                 TransferPosition(
@@ -390,10 +393,13 @@ constructor(
                 if (indexResult != TransferResult.Completed) return indexResult.toStep()
             }
 
+            val speed =
+                if (isVideo) speeds.measure(download.serverId, DownloadQuality.ORIGINAL) else null
             val result =
                 downloader.download(url = url, file = partialFile, position = startPosition) {
                     position ->
                     if (position.downloadedBytes > download.downloadedBytes) onProgress()
+                    speed?.update(position.downloadedBytes.toDouble())
                     if (isVideo && !position.isSameVersion(startPosition)) {
                         MediaIndexDownloader.delete(indexFile)
                     }

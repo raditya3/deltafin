@@ -6,8 +6,10 @@ import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
 import dagger.hilt.android.lifecycle.HiltViewModel
 import dev.jdtech.jellyfin.core.R as CoreR
+import dev.jdtech.jellyfin.download.DownloadEstimates
 import dev.jdtech.jellyfin.download.DownloadPlan
 import dev.jdtech.jellyfin.download.DownloadPlanner
+import dev.jdtech.jellyfin.download.DownloadSpeeds
 import dev.jdtech.jellyfin.models.DownloadQuality
 import dev.jdtech.jellyfin.models.FindroidItem
 import dev.jdtech.jellyfin.models.FindroidSourceType
@@ -29,8 +31,11 @@ import kotlinx.coroutines.launch
 @HiltViewModel
 class DownloaderViewModel
 @Inject
-constructor(private val downloader: Downloader, private val planner: DownloadPlanner) :
-    ViewModel() {
+constructor(
+    private val downloader: Downloader,
+    private val planner: DownloadPlanner,
+    private val speeds: DownloadSpeeds,
+) : ViewModel() {
     private val _state = MutableStateFlow(DownloaderState())
     val state = _state.asStateFlow()
 
@@ -41,6 +46,29 @@ constructor(private val downloader: Downloader, private val planner: DownloadPla
     private var observeJob: Job? = null
     private var item: FindroidItem? = null
     private var storageIndex = 0
+    private var estimates = DownloadEstimates()
+
+    init {
+        viewModelScope.launch {
+            speeds.observe().collect { estimates ->
+                this@DownloaderViewModel.estimates = estimates
+                _state.update { it.withEstimates() }
+            }
+        }
+    }
+
+    private fun show(state: DownloaderState) {
+        _state.value = state.withEstimates()
+    }
+
+    private fun DownloaderState.withEstimates(): DownloaderState {
+        val item = item ?: return this
+        return copy(
+            estimatedMillis =
+                plan?.let { estimates.millis(item, it) }?.let { (it * (1 - progress)).toLong() },
+            alternativeMillis = alternative?.let { estimates.millis(item, it) },
+        )
+    }
 
     fun update(item: FindroidItem) {
         this.item = item
@@ -60,10 +88,11 @@ constructor(private val downloader: Downloader, private val planner: DownloadPla
         val plan = planner.plan(item)
         _state.update {
             it.copy(
-                plan = plan,
-                alternative = plan?.let { planner.findAlternative(item, it) },
-                remainingMillis = null,
-            )
+                    plan = plan,
+                    alternative = plan?.let { planner.findAlternative(item, it) },
+                    remainingMillis = null,
+                )
+                .withEstimates()
         }
     }
 
@@ -83,7 +112,7 @@ constructor(private val downloader: Downloader, private val planner: DownloadPla
         }
         stopObserving()
         viewModelScope.launch {
-            _state.emit(
+            show(
                 DownloaderState(status = DownloadManager.STATUS_PENDING, plan = alternative),
             )
             val errorText = downloader.replaceDownload(sourceId, DownloadRequest(item, alternative))
@@ -169,7 +198,7 @@ constructor(private val downloader: Downloader, private val planner: DownloadPla
                 .drop(if (skipFirst) 1 else 0)
                 .collect { download ->
                     val plan = download.toPlan(sourceId)
-                    _state.emit(
+                    show(
                         DownloaderState(
                             status = download.status,
                             progress = download.progress,

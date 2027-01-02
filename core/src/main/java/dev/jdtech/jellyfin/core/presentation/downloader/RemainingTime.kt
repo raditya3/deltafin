@@ -1,6 +1,20 @@
 package dev.jdtech.jellyfin.core.presentation.downloader
 
+import kotlin.math.roundToInt
 import kotlin.math.roundToLong
+
+/** An estimate isn't exact, so it shouldn't look like it. Never less than a minute. */
+fun roundToMinutes(millis: Long): Int {
+    val minutes = millis / 60_000.0
+    val step =
+        when {
+            minutes < 10 -> 1
+            minutes < 90 -> 5
+            minutes < 600 -> 15
+            else -> 60
+        }
+    return ((minutes / step).roundToInt() * step).coerceAtLeast(1)
+}
 
 /** Estimates how long a download still takes, from its speed during the last minute. */
 internal class RemainingTime(private val getMillis: () -> Long) {

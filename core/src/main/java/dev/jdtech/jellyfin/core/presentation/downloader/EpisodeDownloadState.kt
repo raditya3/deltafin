@@ -1,5 +1,7 @@
 package dev.jdtech.jellyfin.core.presentation.downloader
 
+import dev.jdtech.jellyfin.download.DownloadEstimates
+import dev.jdtech.jellyfin.download.DownloadPlan
 import dev.jdtech.jellyfin.download.DownloadVolume
 import dev.jdtech.jellyfin.download.EpisodeChoices
 import dev.jdtech.jellyfin.download.EpisodeDownload
@@ -23,6 +25,7 @@ data class EpisodeDownloadSheetState(
     val storageIndex: Int = 0,
     val isWaitingForWifi: Boolean = false,
     val isAdding: Boolean = false,
+    val estimates: DownloadEstimates = DownloadEstimates(),
 ) {
     val isLoading: Boolean
         get() = choices == null && errorText == null
@@ -49,6 +52,26 @@ data class EpisodeDownloadSheetState(
     /** What is downloaded, which are fewer than [selected] when there isn't enough storage. */
     val fitting: List<EpisodeDownload>
         get() = selected.takeFitting(freeBytes)
+
+    /** How long the [fitting] episodes take as originals, null when unknown. */
+    val originalMillis: Long?
+        get() = fittingOriginals.estimateMillis()
+
+    /** How long the same episodes take when they are smaller. */
+    val smallerMillis: Long?
+        get() = fittingOriginals.map { it.asSmaller() }.estimateMillis()
+
+    private val fittingOriginals: List<EpisodeDownload>
+        get() =
+            choices?.let { if (isWholeSeason) it.season else it.next }.orEmpty().take(fitting.size)
+
+    private fun List<EpisodeDownload>.estimateMillis(): Long? {
+        if (isEmpty()) return null
+        return sumOf {
+            estimates.millis(it.episode, DownloadPlan(it.sourceId, it.quality, it.bytes))
+                ?: return null
+        }
+    }
 
     /** What has to be freed for the first episode, 0 when it fits. */
     val missingBytes: Long

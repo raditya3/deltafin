@@ -3,10 +3,13 @@ package dev.jdtech.jellyfin.core
 import dev.jdtech.jellyfin.core.presentation.downloader.EpisodeDownloadAction
 import dev.jdtech.jellyfin.core.presentation.downloader.EpisodeDownloadState
 import dev.jdtech.jellyfin.core.presentation.downloader.EpisodeDownloadViewModel
+import dev.jdtech.jellyfin.download.DownloadEstimates
 import dev.jdtech.jellyfin.download.DownloadTestStack
 import dev.jdtech.jellyfin.download.FakeShowRepository
 import dev.jdtech.jellyfin.download.FakeShowRepository.Companion.seasonId
+import dev.jdtech.jellyfin.download.MeasuredSpeed
 import dev.jdtech.jellyfin.download.RESERVED_STORAGE_BYTES
+import dev.jdtech.jellyfin.models.DownloadQuality
 import dev.jdtech.jellyfin.testing.MainDispatcherRule
 import dev.jdtech.jellyfin.testing.TestEnvironment
 import dev.jdtech.jellyfin.testing.TestItems
@@ -40,7 +43,7 @@ class EpisodeDownloadViewModelTest {
         environment.logIn()
         stack = DownloadTestStack(environment)
         repository.addSeason(1, size = 7)
-        viewModel = EpisodeDownloadViewModel(stack.createEpisodeDownloads(repository))
+        viewModel = EpisodeDownloadViewModel(stack.createEpisodeDownloads(repository), stack.speeds)
         viewModel.observe(seasonId(1))
     }
 
@@ -115,6 +118,42 @@ class EpisodeDownloadViewModelTest {
         openSheet()
         assertTrue(sheet.isSmaller)
         assertEquals(900_000_000, sheet.season.first().bytes)
+    }
+
+    @Test
+    fun `compares the time of both sizes for the same episodes`() = runBlocking {
+        for (number in 1..7) {
+            repository.replace(1, number) { episode ->
+                episode.copy(
+                    sources =
+                        episode.sources.map {
+                            it.copy(size = 1_200_000_000, runtimeTicks = 12_000_000_000)
+                        },
+                )
+            }
+        }
+        openSheet()
+        assertEquals(5, sheet.fitting.size)
+        assertNull("Nothing was downloaded yet", sheet.originalMillis)
+
+        val original = "server|false|${DownloadQuality.ORIGINAL}|false"
+        val smaller = "server|false|${DownloadQuality.MEDIUM}|false"
+        val speeds = mapOf(original to MeasuredSpeed(10_000_000.0, 1.0))
+        val onlyOriginal = sheet.copy(estimates = DownloadEstimates("server", false, speeds))
+        assertEquals(5 * 120_000L, onlyOriginal.originalMillis)
+        assertNull(onlyOriginal.smallerMillis)
+
+        val both =
+            sheet.copy(
+                estimates =
+                    DownloadEstimates(
+                        "server",
+                        false,
+                        speeds + (smaller to MeasuredSpeed(2.0, 1.0)),
+                    ),
+            )
+        assertEquals(5 * 600_000L, both.smallerMillis)
+        assertEquals(both.originalMillis, both.copy(isSmaller = true).originalMillis)
     }
 
     @Test
