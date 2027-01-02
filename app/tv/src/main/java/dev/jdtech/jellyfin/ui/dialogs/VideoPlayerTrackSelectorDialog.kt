@@ -1,26 +1,39 @@
 package dev.jdtech.jellyfin.ui.dialogs
 
-import android.os.Parcelable
 import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.lazy.LazyColumn
-import androidx.compose.foundation.lazy.items
+import androidx.compose.foundation.lazy.itemsIndexed
+import androidx.compose.foundation.lazy.rememberLazyListState
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.DisposableEffect
+import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.focus.FocusRequester
+import androidx.compose.ui.focus.focusRequester
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.tooling.preview.Preview
 import androidx.compose.ui.unit.dp
+import androidx.compose.ui.window.Dialog
 import androidx.media3.common.C
+import androidx.media3.common.Player
+import androidx.media3.common.Tracks
 import androidx.tv.material3.Border
 import androidx.tv.material3.ClickableSurfaceDefaults
 import androidx.tv.material3.ClickableSurfaceScale
@@ -31,53 +44,97 @@ import androidx.tv.material3.Text
 import dev.jdtech.jellyfin.core.R as CoreR
 import dev.jdtech.jellyfin.player.core.domain.models.Track
 import dev.jdtech.jellyfin.player.local.R as PlayerLocalR
+import dev.jdtech.jellyfin.player.local.domain.NO_TRACK
+import dev.jdtech.jellyfin.player.local.domain.getChoices
 import dev.jdtech.jellyfin.presentation.theme.FindroidTheme
 import dev.jdtech.jellyfin.presentation.theme.spacings
-import kotlinx.parcelize.Parcelize
 
-@Parcelize
-data class VideoPlayerTrackSelectorDialogResult(val trackType: @C.TrackType Int, val index: Int) :
-    Parcelable
-
+/** Lets the user choose the audio or subtitles with the remote. Back closes it without a change. */
 @Composable
 fun VideoPlayerTrackSelectorDialog(
+    player: Player,
     trackType: @C.TrackType Int,
-    tracks: Array<Track>,
-    // resultNavigator: ResultBackNavigator<VideoPlayerTrackSelectorDialogResult>,
+    onSelect: (index: Int) -> Unit,
+    onDismissRequest: () -> Unit,
 ) {
-    val dialogTitle =
-        when (trackType) {
-            C.TRACK_TYPE_AUDIO -> PlayerLocalR.string.select_audio_track
-            C.TRACK_TYPE_TEXT -> PlayerLocalR.string.select_subtitle_track
-            else -> CoreR.string.unknown_error
-        }
-    Surface {
-        Column(modifier = Modifier.padding(MaterialTheme.spacings.medium)) {
+    // On a slow connection the tracks can become known while the dialog is open
+    var tracks by remember(player) { mutableStateOf(player.currentTracks) }
+    DisposableEffect(player) {
+        val listener =
+            object : Player.Listener {
+                override fun onTracksChanged(newTracks: Tracks) {
+                    tracks = newTracks
+                }
+            }
+        player.addListener(listener)
+        onDispose { player.removeListener(listener) }
+    }
+
+    Dialog(onDismissRequest = onDismissRequest) {
+        VideoPlayerTrackSelector(
+            trackType = trackType,
+            tracks = tracks.getChoices(trackType),
+            onSelect = onSelect,
+        )
+    }
+}
+
+@Composable
+private fun VideoPlayerTrackSelector(
+    trackType: @C.TrackType Int,
+    tracks: List<Track>,
+    onSelect: (index: Int) -> Unit,
+) {
+    val isAudio = trackType == C.TRACK_TYPE_AUDIO
+    val title =
+        if (isAudio) PlayerLocalR.string.select_audio_track
+        else PlayerLocalR.string.select_subtitle_track
+    val typeName = stringResource(if (isAudio) CoreR.string.audio else CoreR.string.subtitle)
+
+    val selectedIndex = tracks.indexOfFirst { it.selected }.coerceAtLeast(0)
+    val lazyListState = rememberLazyListState(initialFirstVisibleItemIndex = selectedIndex)
+    val focusRequester = remember { FocusRequester() }
+    // Only once, because the selected track is composed again when the user scrolls back to it
+    var hasFocused by remember { mutableStateOf(false) }
+
+    Surface(
+        modifier = Modifier.fillMaxWidth().heightIn(max = 480.dp),
+        shape = MaterialTheme.shapes.large,
+    ) {
+        Column(modifier = Modifier.padding(MaterialTheme.spacings.default)) {
             Text(
-                text = stringResource(id = dialogTitle),
+                text = stringResource(title),
                 style = MaterialTheme.typography.headlineMedium,
             )
             Spacer(modifier = Modifier.height(MaterialTheme.spacings.medium))
             LazyColumn(
-                verticalArrangement =
-                    Arrangement.spacedBy(
-                        MaterialTheme.spacings.medium - MaterialTheme.spacings.extraSmall,
-                    ),
+                state = lazyListState,
+                verticalArrangement = Arrangement.spacedBy(MaterialTheme.spacings.extraSmall),
                 contentPadding = PaddingValues(vertical = MaterialTheme.spacings.extraSmall),
             ) {
-                items(tracks) { track ->
+                itemsIndexed(tracks) { index, track ->
+                    if (index == selectedIndex && !hasFocused) {
+                        LaunchedEffect(Unit) {
+                            focusRequester.requestFocus()
+                            hasFocused = true
+                        }
+                    }
                     Surface(
-                        onClick = {
-                            // resultNavigator.navigateBack(result =
-                            // VideoPlayerTrackSelectorDialogResult(trackType, track.id))
-                        },
-                        enabled = track.supported,
-                        shape = ClickableSurfaceDefaults.shape(shape = RoundedCornerShape(4.dp)),
+                        onClick = { onSelect(track.id) },
+                        modifier =
+                            Modifier.fillMaxWidth()
+                                .then(
+                                    if (index == selectedIndex) {
+                                        Modifier.focusRequester(focusRequester)
+                                    } else {
+                                        Modifier
+                                    },
+                                ),
+                        shape = ClickableSurfaceDefaults.shape(shape = RoundedCornerShape(10.dp)),
                         colors =
                             ClickableSurfaceDefaults.colors(
                                 containerColor = Color.Transparent,
                                 focusedContainerColor = Color.Transparent,
-                                disabledContainerColor = Color.Transparent,
                             ),
                         border =
                             ClickableSurfaceDefaults.border(
@@ -91,16 +148,18 @@ fun VideoPlayerTrackSelectorDialog(
                     ) {
                         Row(
                             verticalAlignment = Alignment.CenterVertically,
-                            modifier = Modifier.padding(MaterialTheme.spacings.extraSmall),
+                            modifier = Modifier.padding(MaterialTheme.spacings.small),
                         ) {
-                            RadioButton(selected = track.selected, onClick = null, enabled = true)
+                            RadioButton(selected = track.selected, onClick = null)
                             Spacer(modifier = Modifier.width(MaterialTheme.spacings.medium))
                             Text(
                                 text =
-                                    listOf(track.label, track.language, track.codec)
-                                        .mapNotNull { it }
-                                        .joinToString(" - ")
-                                        .ifEmpty { stringResource(id = PlayerLocalR.string.none) },
+                                    when {
+                                        track.id == NO_TRACK ->
+                                            stringResource(PlayerLocalR.string.none)
+                                        // Without a name in the file, such as "Audio 2"
+                                        else -> track.label ?: "$typeName ${track.id + 1}"
+                                    },
                                 style = MaterialTheme.typography.bodyLarge,
                             )
                         }
@@ -113,37 +172,28 @@ fun VideoPlayerTrackSelectorDialog(
 
 @Preview
 @Composable
-private fun VideoPlayerTrackSelectorDialogPreview() {
+private fun VideoPlayerTrackSelectorPreview() {
     FindroidTheme {
-        VideoPlayerTrackSelectorDialog(
+        VideoPlayerTrackSelector(
             trackType = C.TRACK_TYPE_AUDIO,
             tracks =
-                arrayOf(
-                    Track(
-                        id = 0,
-                        label = null,
-                        language = "English",
-                        codec = "flac",
-                        selected = true,
-                        supported = true,
-                    ),
-                    Track(
-                        id = 0,
-                        label = null,
-                        language = "Japanese",
-                        codec = "flac",
-                        selected = false,
-                        supported = true,
-                    ),
-                    Track(
-                        id = 0,
-                        label = null,
-                        language = "English",
-                        codec = "truehd",
-                        selected = false,
-                        supported = false,
-                    ),
+                listOf(
+                    previewTrack(id = NO_TRACK, label = null),
+                    previewTrack(id = 0, label = "English - flac", selected = true),
+                    previewTrack(id = 1, label = "Japanese - flac"),
+                    previewTrack(id = 2, label = null),
                 ),
+            onSelect = {},
         )
     }
 }
+
+private fun previewTrack(id: Int, label: String?, selected: Boolean = false) =
+    Track(
+        id = id,
+        label = label,
+        language = null,
+        codec = null,
+        selected = selected,
+        supported = true,
+    )

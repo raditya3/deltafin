@@ -80,6 +80,7 @@ If you change a flow, change its row and its tests as well.
 | Reach the missing part offline | Reports that it isn't downloaded yet | `LocalFirstDataSourceTest` |
 | Play an incomplete smaller download | Plays what is there, also offline and while it grows. Preferred over the server if at least 5 minutes are left to play. At the end of it, the original from the server takes over, or a message says that the part is missing | `PiecesDataSourceTest`, `PlaylistManagerTest` |
 | Label "From download" or "From server" | Follows where the bytes come from. The text itself is checked by hand | `LocalFirstReaderTest`, `LocalFirstDataSourceTest` |
+| Change the audio or subtitles on the TV | The buttons next to the title open a list, which starts at the current track. "None" turns subtitles off, and Back changes nothing. Only lists what the device can play. The list itself and the remote are checked by hand | `TrackChoicesTest` |
 | Preview images while seeking | Loaded from the device when they are downloaded | `JellyfinRepositoryTest` |
 | Stop playback | Stores the position, except for the first 5%. Counts as watched near the end | `JellyfinRepositoryTest` |
 

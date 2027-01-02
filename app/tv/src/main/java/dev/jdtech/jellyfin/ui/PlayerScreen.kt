@@ -34,6 +34,7 @@ import androidx.hilt.lifecycle.viewmodel.compose.hiltViewModel
 import androidx.lifecycle.Lifecycle
 import androidx.lifecycle.LifecycleEventObserver
 import androidx.lifecycle.compose.LocalLifecycleOwner
+import androidx.media3.common.C
 import androidx.media3.common.Player
 import androidx.media3.common.util.UnstableApi
 import androidx.media3.session.MediaSession
@@ -44,7 +45,6 @@ import androidx.tv.material3.Glow
 import androidx.tv.material3.Icon
 import androidx.tv.material3.MaterialTheme
 import dev.jdtech.jellyfin.core.R
-import dev.jdtech.jellyfin.player.core.domain.models.Track
 import dev.jdtech.jellyfin.player.local.presentation.PlayerViewModel
 import dev.jdtech.jellyfin.presentation.theme.spacings
 import dev.jdtech.jellyfin.ui.components.player.VideoPlayerControlsLayout
@@ -54,8 +54,8 @@ import dev.jdtech.jellyfin.ui.components.player.VideoPlayerOverlay
 import dev.jdtech.jellyfin.ui.components.player.VideoPlayerSeeker
 import dev.jdtech.jellyfin.ui.components.player.VideoPlayerState
 import dev.jdtech.jellyfin.ui.components.player.rememberVideoPlayerState
+import dev.jdtech.jellyfin.ui.dialogs.VideoPlayerTrackSelectorDialog
 import dev.jdtech.jellyfin.utils.handleDPadKeyEvents
-import java.util.Locale
 import java.util.UUID
 import kotlin.time.Duration.Companion.milliseconds
 import kotlinx.coroutines.delay
@@ -65,8 +65,6 @@ fun PlayerScreen(
     itemId: UUID,
     itemKind: String,
     startFromBeginning: Boolean,
-    // resultRecipient: ResultRecipient<VideoPlayerTrackSelectorDialogDestination,
-    // VideoPlayerTrackSelectorDialogResult>,
 ) {
     val viewModel = hiltViewModel<PlayerViewModel>()
 
@@ -120,34 +118,8 @@ fun PlayerScreen(
         }
     }
 
-    // TODO: implement the track selection dialogs
-    /*
-    resultRecipient.onNavResult { result ->
-        when (result) {
-            is NavResult.Canceled -> Unit
-            is NavResult.Value -> {
-                val trackType = result.value.trackType
-                val index = result.value.index
-
-                if (index == -1) {
-                    viewModel.player.trackSelectionParameters = viewModel.player.trackSelectionParameters
-                        .buildUpon()
-                        .clearOverridesOfType(trackType)
-                        .setTrackTypeDisabled(trackType, true)
-                        .build()
-                } else {
-                    viewModel.player.trackSelectionParameters = viewModel.player.trackSelectionParameters
-                        .buildUpon()
-                        .setOverrideForType(
-                            TrackSelectionOverride(viewModel.player.currentTracks.groups[index].mediaTrackGroup, 0),
-                        )
-                        .setTrackTypeDisabled(trackType, false)
-                        .build()
-                }
-            }
-        }
-    }
-     */
+    // C.TRACK_TYPE_AUDIO or C.TRACK_TYPE_TEXT while its dialog is open
+    var trackDialogType by remember { mutableStateOf<Int?>(null) }
 
     // Media Segments
     val segment = uiState.currentSegment
@@ -217,10 +189,28 @@ fun PlayerScreen(
                     player = viewModel.player,
                     state = videoPlayerState,
                     focusRequester = focusRequester,
-                    // navigator = navigator,
+                    onSelectTrack = { trackDialogType = it },
                 )
             },
         )
+    }
+
+    trackDialogType?.let { trackType ->
+        VideoPlayerTrackSelectorDialog(
+            player = viewModel.player,
+            trackType = trackType,
+            onSelect = { index ->
+                viewModel.switchToTrack(trackType, index)
+                trackDialogType = null
+            },
+            onDismissRequest = { trackDialogType = null },
+        )
+
+        // The controls stay while the dialog is open, so that the focus returns to the button
+        LaunchedEffect(isPlaying) { videoPlayerState.showControls(seconds = Int.MAX_VALUE) }
+        DisposableEffect(Unit) {
+            onDispose { if (viewModel.player.isPlaying) videoPlayerState.showControls() }
+        }
     }
 }
 
@@ -233,7 +223,7 @@ fun VideoPlayerControls(
     player: Player,
     state: VideoPlayerState,
     focusRequester: FocusRequester,
-    // navigator: DestinationsNavigator,
+    onSelectTrack: (trackType: @C.TrackType Int) -> Unit,
 ) {
     val onPlayPauseToggle = { shouldPlay: Boolean ->
         if (shouldPlay) {
@@ -262,21 +252,13 @@ fun VideoPlayerControls(
                     icon = painterResource(id = R.drawable.ic_speaker),
                     state = state,
                     isPlaying = isPlaying,
-                    onClick = {
-                        // val tracks = getTracks(player, C.TRACK_TYPE_AUDIO)
-                        // navigator.navigate(VideoPlayerTrackSelectorDialogDestination(C.TRACK_TYPE_AUDIO,
-                        // tracks))
-                    },
+                    onClick = { onSelectTrack(C.TRACK_TYPE_AUDIO) },
                 )
                 VideoPlayerMediaButton(
                     icon = painterResource(id = R.drawable.ic_closed_caption),
                     state = state,
                     isPlaying = isPlaying,
-                    onClick = {
-                        // val tracks = getTracks(player, C.TRACK_TYPE_TEXT)
-                        // navigator.navigate(VideoPlayerTrackSelectorDialogDestination(C.TRACK_TYPE_TEXT,
-                        // tracks))
-                    },
+                    onClick = { onSelectTrack(C.TRACK_TYPE_TEXT) },
                 )
             }
         },
@@ -322,37 +304,3 @@ private fun Modifier.dPadEvents(exoPlayer: Player, videoPlayerState: VideoPlayer
             videoPlayerState.showControls()
         },
     )
-
-@androidx.annotation.OptIn(UnstableApi::class)
-private fun getTracks(player: Player, type: Int): Array<Track> {
-    val tracks = arrayListOf<Track>()
-    for (groupIndex in 0 until player.currentTracks.groups.count()) {
-        val group = player.currentTracks.groups[groupIndex]
-        if (group.type == type) {
-            val format = group.mediaTrackGroup.getFormat(0)
-
-            val track =
-                Track(
-                    id = groupIndex,
-                    label = format.label,
-                    language = Locale(format.language.toString()).displayLanguage,
-                    codec = format.codecs,
-                    selected = group.isSelected,
-                    supported = group.isSupported,
-                )
-
-            tracks.add(track)
-        }
-    }
-
-    val noneTrack =
-        Track(
-            id = -1,
-            label = null,
-            language = null,
-            codec = null,
-            selected = !tracks.any { it.selected },
-            supported = true,
-        )
-    return arrayOf(noneTrack) + tracks
-}
