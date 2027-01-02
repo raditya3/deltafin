@@ -9,6 +9,10 @@ class LocalFallback(
     private val repository: JellyfinRepository,
     private val offlineRepository: JellyfinRepositoryOfflineImpl,
 ) {
+    /** Only what is on the device, for showing it while the server has not answered yet. */
+    suspend fun <T> loadFromDevice(block: suspend (JellyfinRepository) -> T): T =
+        block(offlineRepository)
+
     /** [block] can be called twice, the second time with the repository for offline mode. */
     suspend fun <T> load(block: suspend (JellyfinRepository) -> T): T {
         return try {

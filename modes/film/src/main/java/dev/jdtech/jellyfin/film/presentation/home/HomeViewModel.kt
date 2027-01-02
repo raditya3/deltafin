@@ -6,6 +6,7 @@ import dagger.hilt.android.lifecycle.HiltViewModel
 import dev.jdtech.jellyfin.database.ServerDatabaseDao
 import dev.jdtech.jellyfin.film.R as FilmR
 import dev.jdtech.jellyfin.models.CollectionType
+import dev.jdtech.jellyfin.models.FindroidItem
 import dev.jdtech.jellyfin.models.HomeItem
 import dev.jdtech.jellyfin.models.HomeSection
 import dev.jdtech.jellyfin.models.UiText
@@ -15,7 +16,10 @@ import dev.jdtech.jellyfin.settings.domain.AppPreferences
 import dev.jdtech.jellyfin.utils.toView
 import java.util.UUID
 import javax.inject.Inject
+import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.cancelAndJoin
+import kotlinx.coroutines.coroutineScope
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.flow.update
@@ -40,32 +44,42 @@ constructor(
     private val uuidNextUp =
         UUID(1783371395749072194, -6164625418200444295) // 18bfced5-f237-4d42-aa72-d9d7fed19279
 
+    /** Whether the continue watching section has the list of the server, not the downloads. */
+    @Volatile private var resumeFromServer = false
+
     private val uiTextContinueWatching = UiText.StringResource(FilmR.string.continue_watching)
     private val uiTextNextUp = UiText.StringResource(FilmR.string.next_up)
 
     fun loadData() {
         Timber.i("Loading data")
         viewModelScope.launch(Dispatchers.Default) {
-            _state.emit(_state.value.copy(isLoading = true, error = null))
+            _state.update { it.copy(isLoading = true, error = null) }
             try {
                 appPreferences.getValue(appPreferences.currentServer)?.let { serverId ->
                     loadServerName(serverId)
                 }
 
-                loadSection { loadSuggestions() }
-                loadSection { loadResumeItems() }
-                loadSection { loadNextUpItems() }
-                loadSection { loadViews() }
+                // At the same time, so that a slow or failed section doesn't delay the others
+                coroutineScope {
+                    launch { loadSection { loadSuggestions() } }
+                    launch { loadSection { loadResumeItems() } }
+                    launch { loadSection { loadNextUpItems() } }
+                    launch { loadSection { loadViews() } }
+                }
+            } catch (e: CancellationException) {
+                throw e
             } catch (e: Exception) {
-                _state.emit(_state.value.copy(error = e))
+                _state.update { it.copy(error = e) }
             }
-            _state.emit(_state.value.copy(isLoading = false))
+            _state.update { it.copy(isLoading = false) }
         }
     }
 
     private suspend fun loadSection(load: suspend () -> Unit) {
         try {
             load()
+        } catch (e: CancellationException) {
+            throw e
         } catch (e: Exception) {
             _state.update { it.copy(error = it.error ?: e) }
         }
@@ -74,14 +88,16 @@ constructor(
     private suspend fun loadServerName(serverId: String) {
         val server = database.getServer(serverId)
         if (server != null) {
-            _state.emit(_state.value.copy(server = server))
+            // The list of another server is not newer than the downloads of this one
+            if (server.id != _state.value.server?.id) resumeFromServer = false
+            _state.update { it.copy(server = server) }
         }
     }
 
     private suspend fun loadSuggestions() {
         Timber.i("Loading suggestions")
         if (!appPreferences.getValue(appPreferences.homeSuggestions)) {
-            _state.emit(_state.value.copy(suggestionsSection = null))
+            _state.update { it.copy(suggestionsSection = null) }
             return
         }
 
@@ -94,34 +110,62 @@ constructor(
                 HomeItem.Suggestions(id = uuidSuggestions, items = items)
             }
 
-        _state.emit(_state.value.copy(suggestionsSection = section))
+        _state.update { it.copy(suggestionsSection = section) }
     }
 
     private suspend fun loadResumeItems() {
         Timber.i("Loading resume items")
         if (!appPreferences.getValue(appPreferences.homeContinueWatching)) {
-            _state.emit(_state.value.copy(resumeSection = null))
+            _state.update { it.copy(resumeSection = null) }
             return
         }
 
-        val resumeItems = localFallback.load { it.getResumeItems() }
-
-        val section =
-            if (resumeItems.isEmpty()) {
-                null
-            } else {
-                HomeItem.Section(
-                    HomeSection(uuidContinueWatching, uiTextContinueWatching, resumeItems),
-                )
+        val previousSection = _state.value.resumeSection
+        coroutineScope {
+            // What is on the device doesn't have to wait until the server answers or times out
+            val downloads = launch { showStartedDownloads() }
+            try {
+                var fromServer = false
+                val resumeItems = localFallback.load {
+                    fromServer = it === repository
+                    it.getResumeItems()
+                }
+                downloads.cancelAndJoin()
+                resumeFromServer = fromServer
+                _state.update { it.copy(resumeSection = resumeSection(resumeItems)) }
+            } catch (e: Exception) {
+                downloads.cancelAndJoin()
+                _state.update { it.copy(resumeSection = previousSection) }
+                throw e
             }
-
-        _state.emit(_state.value.copy(resumeSection = section))
+        }
     }
+
+    /** Shows them until the server has answered, but never instead of its newer list. */
+    private suspend fun showStartedDownloads() {
+        // In offline mode, the section itself is already loaded from the device
+        if (resumeFromServer || appPreferences.getValue(appPreferences.offlineMode)) return
+        try {
+            val section = resumeSection(localFallback.loadFromDevice { it.getResumeItems() })
+            if (section != null) _state.update { it.copy(resumeSection = section) }
+        } catch (e: CancellationException) {
+            throw e
+        } catch (e: Exception) {
+            Timber.w(e, "Could not load the started downloads")
+        }
+    }
+
+    private fun resumeSection(items: List<FindroidItem>): HomeItem.Section? =
+        if (items.isEmpty()) {
+            null
+        } else {
+            HomeItem.Section(HomeSection(uuidContinueWatching, uiTextContinueWatching, items))
+        }
 
     private suspend fun loadNextUpItems() {
         Timber.i("Loading next up items")
         if (!appPreferences.getValue(appPreferences.homeNextUp)) {
-            _state.emit(_state.value.copy(nextUpSection = null))
+            _state.update { it.copy(nextUpSection = null) }
             return
         }
 
@@ -134,7 +178,7 @@ constructor(
                 HomeItem.Section(HomeSection(uuidNextUp, uiTextNextUp, nextUpItems))
             }
 
-        _state.emit(_state.value.copy(nextUpSection = section))
+        _state.update { it.copy(nextUpSection = section) }
     }
 
     private suspend fun loadViews() {
@@ -155,7 +199,7 @@ constructor(
                 emptyList()
             }
 
-        _state.emit(_state.value.copy(views = items))
+        _state.update { it.copy(views = items) }
     }
 
     fun onAction(action: HomeAction) {
