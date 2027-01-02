@@ -5,7 +5,6 @@ import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.PaddingValues
-import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.height
@@ -32,37 +31,48 @@ import dev.jdtech.jellyfin.presentation.theme.FindroidTheme
 import dev.jdtech.jellyfin.presentation.theme.spacings
 import dev.jdtech.jellyfin.seerr.domain.SeerrPerson
 
-/** Actors to choose from. */
+private const val PLACEHOLDERS = 6
+
+/** Actors to choose from. Keeps the space for them while [people] is null. */
 @Composable
 fun SeerrPersonRow(
     title: String,
-    people: List<SeerrPerson>,
+    people: List<SeerrPerson>?,
     padding: PaddingValues,
     onPersonClick: (SeerrPerson) -> Unit,
 ) {
+    if (people == null) {
+        SeerrRow(title, List(PLACEHOLDERS) { it }, { it }, padding) { SeerrPersonCard(null) {} }
+        return
+    }
     SeerrRow(title, people, { it.id }, padding) { person ->
         SeerrPersonCard(person, onClick = { onPersonClick(person) })
     }
 }
 
-/** Round, so that people aren't confused with titles. */
+/** Round, so that people aren't confused with titles. Empty if the [person] isn't known yet. */
 @Composable
-private fun SeerrPersonCard(person: SeerrPerson, onClick: () -> Unit) {
+private fun SeerrPersonCard(person: SeerrPerson?, onClick: () -> Unit) {
     Column(
         modifier =
-            Modifier.width(96.dp).clip(MaterialTheme.shapes.small).clickable(onClick = onClick),
+            Modifier.width(96.dp)
+                .clip(MaterialTheme.shapes.small)
+                .clickable(enabled = person != null, onClick = onClick),
         horizontalAlignment = Alignment.CenterHorizontally,
     ) {
-        SeerrPortrait(person.imageUrl, size = 88.dp)
+        SeerrPortrait(person?.imageUrl, size = 88.dp)
         Spacer(modifier = Modifier.height(MaterialTheme.spacings.extraSmall))
         Text(
-            text = person.name,
+            text = person?.name.orEmpty(),
             textAlign = TextAlign.Center,
             overflow = TextOverflow.Ellipsis,
             maxLines = 2,
+            // All rows are equally high, also with short names or while they are loaded
+            minLines = 2,
             style = MaterialTheme.typography.labelLarge,
         )
-        person.role
+        person
+            ?.role
             ?.takeIf { it.isNotBlank() }
             ?.let {
                 Text(
@@ -105,6 +115,9 @@ fun SeerrPortrait(imageUrl: String?, size: Dp, modifier: Modifier = Modifier) {
 @Composable
 private fun SeerrPersonRowPreview() {
     FindroidTheme {
-        Row { SeerrPersonRow("Cast", dummySeerrPeople, PaddingValues(24.dp), onPersonClick = {}) }
+        Column {
+            SeerrPersonRow("Cast", dummySeerrPeople, PaddingValues(24.dp), onPersonClick = {})
+            SeerrPersonRow("Loading", null, PaddingValues(24.dp), onPersonClick = {})
+        }
     }
 }

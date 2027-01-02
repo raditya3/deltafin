@@ -11,8 +11,10 @@ data class DiscoverState(
     val isLoading: Boolean = false,
     val sections: List<DiscoverSection> = emptyList(),
     val genres: Map<SeerrMediaType, List<SeerrGenre>> = emptyMap(),
-    /** Whose movies the user watches. */
-    val actors: List<SeerrPerson> = emptyList(),
+    /** Whose movies the user watches. Null until Jellyfin has told them. */
+    val actors: List<SeerrPerson>? = null,
+    /** Only the first time, so that there is space for them and nothing moves afterwards. */
+    val isLoadingActors: Boolean = false,
     val error: UiText? = null,
     /** Shown large at the top, one at a time. */
     val featured: List<FeaturedMedia> = emptyList(),

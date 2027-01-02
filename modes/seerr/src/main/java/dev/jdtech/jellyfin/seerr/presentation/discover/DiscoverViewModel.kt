@@ -165,9 +165,10 @@ class DiscoverViewModel @Inject constructor(private val repository: SeerrReposit
 
     /** Only an addition, so the page is also shown without them. */
     private suspend fun loadActors(): List<DiscoverSection>? {
-        val actors = tryWithSeerr(onError = {}) { repository.getWatchedActors() } ?: return null
-        _state.update { it.copy(actors = actors) }
-        return emptyList()
+        _state.update { it.copy(isLoadingActors = it.actors == null) }
+        val actors = tryWithSeerr(onError = {}) { repository.getWatchedActors() }
+        _state.update { it.copy(actors = actors ?: it.actors, isLoadingActors = false) }
+        return if (actors != null) emptyList() else null
     }
 
     private suspend fun loadGenres(type: SeerrMediaType) {
