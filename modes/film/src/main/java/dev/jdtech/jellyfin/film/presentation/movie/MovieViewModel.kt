@@ -8,6 +8,7 @@ import dev.jdtech.jellyfin.models.FindroidItemPerson
 import dev.jdtech.jellyfin.models.FindroidMovie
 import dev.jdtech.jellyfin.repository.JellyfinRepository
 import dev.jdtech.jellyfin.repository.LocalFallback
+import dev.jdtech.jellyfin.repository.PlaybackStops
 import dev.jdtech.jellyfin.settings.domain.AppPreferences
 import java.util.UUID
 import javax.inject.Inject
@@ -26,11 +27,20 @@ constructor(
     private val localFallback: LocalFallback,
     private val appPreferences: AppPreferences,
     private val videoMetadataParser: VideoMetadataParser,
+    playbackStops: PlaybackStops,
 ) : ViewModel() {
     private val _state = MutableStateFlow(MovieState())
     val state = _state.asStateFlow()
 
     lateinit var movieId: UUID
+
+    init {
+        viewModelScope.launch {
+            playbackStops.items.collect { itemId ->
+                if (::movieId.isInitialized && itemId == movieId) loadMovie(itemId)
+            }
+        }
+    }
 
     fun loadMovie(movieId: UUID) {
         this.movieId = movieId
