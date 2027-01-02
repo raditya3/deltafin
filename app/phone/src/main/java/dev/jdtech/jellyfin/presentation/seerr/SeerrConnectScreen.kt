@@ -84,7 +84,7 @@ private fun SeerrConnectScreenLayout(
                     IconButton(onClick = { onAction(SeerrConnectAction.OnBackClick) }) {
                         Icon(
                             painter = painterResource(CoreR.drawable.ic_arrow_left),
-                            contentDescription = null,
+                            contentDescription = stringResource(CoreR.string.navigate_back),
                         )
                     }
                 },

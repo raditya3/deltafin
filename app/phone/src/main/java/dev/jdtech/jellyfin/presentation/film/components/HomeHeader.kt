@@ -26,6 +26,7 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.res.painterResource
+import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.tooling.preview.Preview
 import androidx.compose.ui.unit.dp
@@ -92,7 +93,7 @@ fun HomeHeader(
                     Box {
                         Icon(
                             painter = painterResource(CoreR.drawable.ic_alert_circle),
-                            contentDescription = null,
+                            contentDescription = stringResource(CoreR.string.error_loading_data),
                             tint = MaterialTheme.colorScheme.onErrorContainer,
                             modifier = Modifier.align(Alignment.Center),
                         )
@@ -113,7 +114,7 @@ fun HomeHeader(
                             isError -> {
                                 Icon(
                                     painter = painterResource(CoreR.drawable.ic_rotate_ccw),
-                                    contentDescription = null,
+                                    contentDescription = stringResource(CoreR.string.retry),
                                     modifier = Modifier.align(Alignment.Center),
                                 )
                             }
@@ -141,7 +142,7 @@ fun HomeHeader(
                     ) {
                         Icon(
                             painter = painterResource(CoreR.drawable.ic_search),
-                            contentDescription = null,
+                            contentDescription = stringResource(CoreR.string.search),
                         )
                     }
                 }
@@ -160,7 +161,7 @@ fun HomeHeader(
                 ) {
                     Icon(
                         painter = painterResource(CoreR.drawable.ic_user),
-                        contentDescription = null,
+                        contentDescription = stringResource(CoreR.string.title_settings),
                     )
                 }
             }

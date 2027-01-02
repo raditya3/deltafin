@@ -187,13 +187,13 @@ fun DownloaderCard(
                         FilledTonalIconButton(onClick = onRetryClick) {
                             Icon(
                                 painter = painterResource(CoreR.drawable.ic_rotate_ccw),
-                                contentDescription = null,
+                                contentDescription = stringResource(CoreR.string.retry),
                             )
                         }
                         FilledTonalIconButton(onClick = onCancelClick) {
                             Icon(
                                 painter = painterResource(CoreR.drawable.ic_x),
-                                contentDescription = null,
+                                contentDescription = stringResource(CoreR.string.download_cancel),
                             )
                         }
                     }
