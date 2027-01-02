@@ -38,9 +38,11 @@ import androidx.window.core.layout.WindowSizeClass
 import dev.jdtech.jellyfin.core.R as CoreR
 import dev.jdtech.jellyfin.core.presentation.downloader.DownloaderState
 import dev.jdtech.jellyfin.core.presentation.dummy.dummyEpisode
+import dev.jdtech.jellyfin.models.FindroidEpisode
 import dev.jdtech.jellyfin.models.FindroidItem
 import dev.jdtech.jellyfin.models.FindroidMovie
 import dev.jdtech.jellyfin.models.FindroidShow
+import dev.jdtech.jellyfin.models.FindroidSourceType
 import dev.jdtech.jellyfin.models.isDownloaded
 import dev.jdtech.jellyfin.presentation.theme.FindroidTheme
 import dev.jdtech.jellyfin.presentation.theme.spacings
@@ -63,6 +65,7 @@ fun ItemButtonsBar(
     downloaderState: DownloaderState? = null,
     canPlay: Boolean = true,
     onDownloadEpisodesClick: (() -> Unit)? = null,
+    onDeleteDownloadsClick: (() -> Unit)? = null,
 ) {
     val context = LocalContext.current
     val activity = LocalActivity.current
@@ -202,6 +205,7 @@ fun ItemButtonsBar(
                     }
                 }
                 onDownloadEpisodesClick?.let { DownloadEpisodesButton(onClick = it) }
+                onDeleteDownloadsClick?.let { DeleteDownloadsButton(onClick = it) }
             }
             if (downloaderState != null) {
                 AnimatedVisibility(downloaderState.isDownloading) {
@@ -256,6 +260,19 @@ fun ItemButtonsBar(
         }
         if (deleteDownloadDialogOpen) {
             DeleteDownloadDialog(
+                name =
+                    if (item is FindroidEpisode) {
+                        val name = episodeName(item.parentIndexNumber, item.indexNumber, item.name)
+                        "${item.seriesName}, $name"
+                    } else {
+                        item.name
+                    },
+                details =
+                    formatSize(
+                        item.sources
+                            .filter { it.type == FindroidSourceType.LOCAL }
+                            .sumOf { it.size },
+                    ),
                 onDelete = {
                     onDownloadDeleteClick()
                     deleteDownloadDialogOpen = false

@@ -1,6 +1,7 @@
 package dev.jdtech.jellyfin.presentation.film.components
 
 import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.padding
@@ -25,6 +26,7 @@ fun CollectionGrid(
     innerPadding: PaddingValues,
     onAction: (CollectionAction) -> Unit,
     itemFooter: @Composable (FindroidItem) -> Unit = {},
+    onDeleteDownloadsClick: ((FindroidItem) -> Unit)? = null,
 ) {
     LazyVerticalGrid(
         columns = GridCellsAdaptiveWithMinColumns(minSize = 160.dp, minColumns = 2),
@@ -49,14 +51,17 @@ fun CollectionGrid(
                 }
             }
             items(items = section.items, key = { it.id }) { item ->
-                ItemCard(
-                    item = item,
-                    direction =
-                        if (item is FindroidEpisode) Direction.HORIZONTAL else Direction.VERTICAL,
-                    onClick = { onAction(CollectionAction.OnItemClick(item)) },
-                    modifier = Modifier.animateItem(),
-                    footer = { itemFooter(item) },
-                )
+                Box(modifier = Modifier.animateItem()) {
+                    ItemCard(
+                        item = item,
+                        direction =
+                            if (item is FindroidEpisode) Direction.HORIZONTAL
+                            else Direction.VERTICAL,
+                        onClick = { onAction(CollectionAction.OnItemClick(item)) },
+                        footer = { itemFooter(item) },
+                    )
+                    onDeleteDownloadsClick?.let { DeleteDownloadsButton(onClick = { it(item) }) }
+                }
             }
         }
     }

@@ -36,7 +36,7 @@ constructor(private val repository: JellyfinRepository, private val localFallbac
                                 fields = listOf(ItemFields.OVERVIEW),
                             )
                     }
-                _state.emit(_state.value.copy(season = season, episodes = episodes))
+                _state.emit(_state.value.copy(season = season, episodes = episodes, error = null))
             } catch (e: Exception) {
                 _state.emit(_state.value.copy(error = e))
             }
