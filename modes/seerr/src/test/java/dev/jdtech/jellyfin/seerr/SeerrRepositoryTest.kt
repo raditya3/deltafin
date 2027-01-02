@@ -19,6 +19,7 @@ import dev.jdtech.jellyfin.seerr.domain.SeerrStatus
 import dev.jdtech.jellyfin.testing.ServerItems
 import dev.jdtech.jellyfin.testing.TestEnvironment
 import dev.jdtech.jellyfin.testing.TestServer
+import java.io.IOException
 import java.time.LocalDate
 import java.util.UUID
 import kotlinx.coroutines.async
@@ -29,6 +30,10 @@ import kotlinx.coroutines.runBlocking
 import kotlinx.coroutines.withTimeout
 import mockwebserver3.MockResponse
 import okhttp3.OkHttpClient
+import org.jellyfin.sdk.model.api.BaseItemKind
+import org.jellyfin.sdk.model.api.BaseItemPerson
+import org.jellyfin.sdk.model.api.PersonKind
+import org.jellyfin.sdk.model.api.UserItemDataDto
 import org.junit.After
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
@@ -291,6 +296,10 @@ class SeerrRepositoryTest {
         assertNull(show.year)
         assertEquals(SeerrStatus.PROCESSING, show.status)
         assertEquals(2, result.items.size)
+        // Without the one that has no picture
+        val person = result.people.single()
+        assertEquals("Halina Reijn", person.name)
+        assertEquals("https://image.tmdb.org/t/p/w185/halina.jpg", person.imageUrl)
         assertTrue(result.hasMore)
         assertFalse(repository.search("wall", page = 2).hasMore)
         // Seerr refuses special characters that aren't encoded
@@ -323,6 +332,11 @@ class SeerrRepositoryTest {
 
         assertEquals(15, details.runtimeMinutes)
         assertEquals(listOf("Fantasy"), details.genres)
+        // Somebody with two roles is only listed once
+        assertEquals(
+            listOf("Halina Reijn" to "Sintel", "Thom Hoffman" to "Shaman"),
+            details.cast.map { it.name to it.role },
+        )
         assertTrue(details.canBeRequested && details.isAllowedToRequest)
         assertNull(details.jellyfinId)
     }
@@ -517,6 +531,126 @@ class SeerrRepositoryTest {
         ids.joinToString(prefix = """{"results":[""", postfix = "]}") {
             """{"id":$it,"mediaType":"movie","title":"Movie $it"}"""
         }
+
+    // Actors
+
+    private fun actor(id: Long, name: String = "Actor $id", type: PersonKind = PersonKind.ACTOR) =
+        BaseItemPerson(id = UUID(7, id), name = name, type = type, primaryImageTag = "tag")
+
+    /** Every actor has the same number at TMDB as in Jellyfin, except for the unknown one. */
+    private fun setWatched(vararg movies: List<BaseItemPerson>, unknown: Long = 0) {
+        environment.server.overrides["/Items"] = {
+            val url = environment.server.requests.last().url
+            val id = url.pathSegments.last().takeIf { it.length >= 32 }?.takeLast(12)?.toLong(16)
+            when (id) {
+                null ->
+                    environment.server.items(
+                        *movies
+                            .mapIndexed { index, people ->
+                                ServerItems.movie(UUID(8, index.toLong())).copy(people = people)
+                            }
+                            .toTypedArray(),
+                    )
+                else ->
+                    environment.server.json(
+                        ServerItems.movie(UUID(7, id))
+                            .copy(
+                                type = BaseItemKind.PERSON,
+                                providerIds =
+                                    if (id == unknown) emptyMap() else mapOf("Tmdb" to "$id"),
+                            ),
+                    )
+            }
+        }
+    }
+
+    @Test
+    fun `finds the actors of the watched movies`() = runBlocking {
+        val director = actor(9, type = PersonKind.DIRECTOR)
+        setWatched(
+            listOf(director, actor(1), actor(2), actor(4)),
+            listOf(director, actor(3), actor(2)),
+            unknown = 4,
+        )
+
+        val actors = repository.getWatchedActors()
+
+        // The one of both movies is first, and the one that Jellyfin doesn't know is left out
+        assertEquals(listOf(2, 1, 3), actors.map { it.id })
+        assertEquals("Actor 2", actors.first().name)
+        assertTrue(actors.first().imageUrl!!.startsWith(environment.server.address))
+        val played = environment.server.requestsTo("/Items").first().url
+        assertEquals("IsPlayed", played.queryParameter("filters"))
+        assertEquals("Movie", played.queryParameter("includeItemTypes"))
+    }
+
+    @Test
+    fun `reports when Jellyfin can't tell the watched actors`() = runBlocking {
+        environment.server.failWith("/Items", 500)
+
+        val error = runCatching { repository.getWatchedActors() }.exceptionOrNull()
+
+        // They are loaded again the next time
+        assertTrue(error is IOException)
+    }
+
+    @Test
+    fun `lists the movies of an actor`() = runBlocking {
+        repository.connect(seerr.address)
+
+        val filmography = repository.getFilmography(12)
+
+        // The best known first
+        assertEquals(listOf("Large", "Small"), filmography.library.map { it.title })
+        assertEquals(listOf(UUID(0, 2), UUID(0, 1)), filmography.library.map { it.jellyfinId })
+        assertEquals(listOf("Missing"), filmography.otherMovies.map { it.title })
+        assertEquals(SeerrStatus.REQUESTED, filmography.otherMovies.single().status)
+        assertEquals(listOf("Show"), filmography.shows.map { it.title })
+        assertFalse(filmography.isEmpty)
+    }
+
+    private fun watchState(id: Long, played: Boolean, position: Long = 0) =
+        ServerItems.movie(UUID(0, id))
+            .copy(
+                userData =
+                    UserItemDataDto(
+                        playbackPositionTicks = position,
+                        playCount = 0,
+                        isFavorite = false,
+                        played = played,
+                        key = "",
+                        itemId = UUID(0, id),
+                    ),
+            )
+
+    @Test
+    fun `plays what is left of an actor`() = runBlocking {
+        val ids = (1L..5L).map { UUID(0, it) }
+        // In another order, and without the last one, which was deleted
+        environment.server.overrides["/Items"] = {
+            environment.server.items(
+                watchState(4, played = false),
+                watchState(3, played = false, position = 50),
+                watchState(2, played = false),
+                watchState(1, played = true),
+            )
+        }
+
+        // The one that was started is first
+        assertEquals(listOf(3L, 2L, 4L).map { UUID(0, it) }, repository.getPlaylist(ids))
+    }
+
+    @Test
+    fun `plays everything of an actor if nothing is left or known`() = runBlocking {
+        val ids = (1L..2L).map { UUID(0, it) }
+        environment.server.overrides["/Items"] = {
+            environment.server.items(watchState(2, played = true), watchState(1, played = true))
+        }
+        assertEquals(ids, repository.getPlaylist(ids))
+
+        environment.server.failWith("/Items", 500)
+        assertEquals(ids, repository.getPlaylist(ids))
+    }
 
     // Request
 

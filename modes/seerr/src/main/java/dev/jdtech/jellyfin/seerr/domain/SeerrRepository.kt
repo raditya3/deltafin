@@ -43,6 +43,17 @@ interface SeerrRepository {
 
     suspend fun getSimilar(type: SeerrMediaType, id: Int): List<SeerrMedia>
 
+    /** The ones who play in most of the movies that the user has watched lately in Jellyfin. */
+    suspend fun getWatchedActors(): List<SeerrPerson>
+
+    suspend fun getFilmography(personId: Int): SeerrFilmography
+
+    /**
+     * Which of the [movieIds] to play one after another: one that was started, and then those that
+     * the user hasn't watched. All of them if there is nothing new, or if Jellyfin can't tell.
+     */
+    suspend fun getPlaylist(movieIds: List<UUID>): List<UUID>
+
     /** The latest ones first. */
     suspend fun getOwnRequests(): List<SeerrMedia>
 

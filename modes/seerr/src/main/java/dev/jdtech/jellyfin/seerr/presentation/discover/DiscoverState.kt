@@ -5,11 +5,14 @@ import dev.jdtech.jellyfin.models.UiText
 import dev.jdtech.jellyfin.seerr.domain.SeerrGenre
 import dev.jdtech.jellyfin.seerr.domain.SeerrMedia
 import dev.jdtech.jellyfin.seerr.domain.SeerrMediaType
+import dev.jdtech.jellyfin.seerr.domain.SeerrPerson
 
 data class DiscoverState(
     val isLoading: Boolean = false,
     val sections: List<DiscoverSection> = emptyList(),
     val genres: Map<SeerrMediaType, List<SeerrGenre>> = emptyMap(),
+    /** Whose movies the user watches. */
+    val actors: List<SeerrPerson> = emptyList(),
     val error: UiText? = null,
     /** Shown large at the top, one at a time. */
     val featured: List<FeaturedMedia> = emptyList(),

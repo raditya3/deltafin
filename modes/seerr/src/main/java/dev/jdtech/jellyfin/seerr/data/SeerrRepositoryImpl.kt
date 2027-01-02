@@ -9,11 +9,13 @@ import dev.jdtech.jellyfin.seerr.R
 import dev.jdtech.jellyfin.seerr.domain.SeerrAccountType
 import dev.jdtech.jellyfin.seerr.domain.SeerrConnection
 import dev.jdtech.jellyfin.seerr.domain.SeerrDetails
+import dev.jdtech.jellyfin.seerr.domain.SeerrFilmography
 import dev.jdtech.jellyfin.seerr.domain.SeerrFilter
 import dev.jdtech.jellyfin.seerr.domain.SeerrGenre
 import dev.jdtech.jellyfin.seerr.domain.SeerrList
 import dev.jdtech.jellyfin.seerr.domain.SeerrMedia
 import dev.jdtech.jellyfin.seerr.domain.SeerrMediaType
+import dev.jdtech.jellyfin.seerr.domain.SeerrPerson
 import dev.jdtech.jellyfin.seerr.domain.SeerrRecommendation
 import dev.jdtech.jellyfin.seerr.domain.SeerrRepository
 import dev.jdtech.jellyfin.seerr.domain.SeerrSearchPage
@@ -51,6 +53,7 @@ class SeerrRepositoryImpl(
     private class Session(val account: SeerrAccount, val client: SeerrClient)
 
     private val watchedTitles = WatchedTitles(jellyfinApi)
+    private val watchedActors = WatchedActors(jellyfinApi)
 
     @Volatile private var lastSession: Session? = null
     private val renewMutex = Mutex()
@@ -156,7 +159,11 @@ class SeerrRepositoryImpl(
         val result = send {
             it.get<PageDto<MediaDto>>("search", "query" to query.trim(), "page" to "$page")
         }
-        return SeerrSearchPage(result.toMedia(), hasMore = result.page < result.totalPages)
+        return SeerrSearchPage(
+            items = result.toMedia(),
+            hasMore = result.page < result.totalPages,
+            people = result.results.mapNotNull { it.toPerson() }.distinctBy { it.id },
+        )
     }
 
     override suspend fun getFiltered(filter: SeerrFilter, page: Int): SeerrSearchPage {
@@ -215,6 +222,16 @@ class SeerrRepositoryImpl(
             Timber.w("Couldn't get what is like %s %d: %s", seed.type.key, seed.id, e.message)
             null
         }
+
+    override suspend fun getWatchedActors(): List<SeerrPerson> = watchedActors.get()
+
+    override suspend fun getFilmography(personId: Int): SeerrFilmography = send {
+        it.get<FilmographyDto>("person/$personId/combined_credits")
+    }
+        .toFilmography(LocalDate.now())
+
+    override suspend fun getPlaylist(movieIds: List<UUID>): List<UUID> =
+        watchedActors.getPlaylist(movieIds)
 
     override suspend fun getOwnRequests(): List<SeerrMedia> = send { client ->
         val user = client.get<UserDto>("auth/me")

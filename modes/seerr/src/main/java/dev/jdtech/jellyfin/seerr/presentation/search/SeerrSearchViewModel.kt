@@ -62,12 +62,14 @@ class SeerrSearchViewModel @Inject constructor(private val repository: SeerrRepo
                     isLoading = false,
                     // Don't show what was found for another text
                     items = if (page == 0) emptyList() else state.items,
+                    people = if (page == 0) emptyList() else state.people,
                 )
             } else {
                 val previous = if (page == 0) emptyList() else state.items
                 state.copy(
                     isLoading = false,
                     items = (previous + result.items).distinctBy { it.type to it.id },
+                    people = if (page == 0) result.people else state.people,
                     hasMore = result.hasMore,
                 )
             }

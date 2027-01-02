@@ -28,6 +28,8 @@ import kotlinx.coroutines.launch
 private enum class Part(@param:StringRes val title: Int?, val list: SeerrList?) {
     // First, because they are made for the user
     RECOMMENDATIONS(null, null),
+    // Not a section of titles, see DiscoverState.actors
+    ACTORS(null, null),
     TRENDING(R.string.seerr_section_trending, SeerrList.TRENDING),
     REQUESTS(R.string.seerr_section_requests, null),
     POPULAR_MOVIES(R.string.seerr_section_popular_movies, SeerrList.POPULAR_MOVIES),
@@ -145,6 +147,7 @@ class DiscoverViewModel @Inject constructor(private val repository: SeerrReposit
                                 // There are none as well when the servers couldn't be asked
                                 ?.ifEmpty { null }
                                 ?.map { it.toSection() }
+                        Part.ACTORS -> loadActors()
                         Part.REQUESTS -> newRequests.await()?.let { part.toSections(it) }
                         else ->
                             tryWithSeerr(onError) { repository.getList(part.list!!) }
@@ -158,6 +161,13 @@ class DiscoverViewModel @Inject constructor(private val repository: SeerrReposit
                 showContent()
             }
         }
+    }
+
+    /** Only an addition, so the page is also shown without them. */
+    private suspend fun loadActors(): List<DiscoverSection>? {
+        val actors = tryWithSeerr(onError = {}) { repository.getWatchedActors() } ?: return null
+        _state.update { it.copy(actors = actors) }
+        return emptyList()
     }
 
     private suspend fun loadGenres(type: SeerrMediaType) {

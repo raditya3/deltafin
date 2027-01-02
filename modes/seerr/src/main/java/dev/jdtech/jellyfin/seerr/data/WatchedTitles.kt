@@ -1,6 +1,7 @@
 package dev.jdtech.jellyfin.seerr.data
 
 import dev.jdtech.jellyfin.api.JellyfinApi
+import dev.jdtech.jellyfin.models.tmdbId
 import dev.jdtech.jellyfin.seerr.domain.SeerrMediaType
 import java.util.UUID
 import kotlinx.coroutines.Dispatchers
@@ -72,12 +73,7 @@ internal class WatchedTitles(private val jellyfinApi: JellyfinApi) {
     }
 
     private fun BaseItemDto.toSeed(): SeerrSeed? {
-        val tmdbId =
-            providerIds
-                ?.entries
-                ?.find { it.key.equals("Tmdb", ignoreCase = true) }
-                ?.value
-                ?.toIntOrNull() ?: return null
+        val tmdbId = this.tmdbId ?: return null
         val seedType = if (type == BaseItemKind.MOVIE) SeerrMediaType.MOVIE else SeerrMediaType.SHOW
         return SeerrSeed(seedType, tmdbId, name.orEmpty(), isWatched = true)
     }

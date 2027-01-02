@@ -7,6 +7,7 @@ Change the behaviour while it runs, and combine as needed:
     curl "localhost:18096/e2e?rate=60"            videos are sent with 60 KB per second
     curl "localhost:18096/e2e?delay=2"            every answer takes 2 seconds longer
     curl "localhost:18096/e2e?watched=8"          the first 8 of the 12 episodes are watched
+    curl "localhost:18096/e2e?seen=1"             the first of the 3 movies is watched
     curl "localhost:18096/e2e?offline=1"          every connection is dropped, 0 ends it
     curl "localhost:18096/e2e?quickconnect=0"     Seerr asks for a password
     curl "localhost:18096/e2e?convert=0"          videos can't be made smaller
@@ -34,7 +35,7 @@ import pieces
 CACHE = Path(__file__).parent / ".cache"
 SERVER_ID = "abcdef" * 5 + "ab"
 TEXT = "application/json"
-settings = dict(rate=768, delay=0, watched=0, offline=0, convert=1, broken=0, subtitles=0, quickconnect=1,
+settings = dict(rate=768, delay=0, watched=0, seen=0, offline=0, convert=1, broken=0, subtitles=0, quickconnect=1,
                 expired=0, quota=0)
 
 
@@ -119,7 +120,12 @@ EPISODES += [episode(1, number, f"Episode {number}") for number in range(3, 9)]
 EPISODES += [episode(2, number, f"Episode {number}") for number in range(1, 5)]
 SEASONS = [item(season_id, f"Season {number}", "Season", IndexNumber=number, SeriesId=SHOW, SeriesName="Test Show")
            for number, season_id in ((1, SEASON), (2, SECOND_SEASON))]
-ITEMS = {i["Id"]: i for i in MOVIES + EPISODES + SEASONS + [item(SHOW, "Test Show", "Series", Status="Ended")]}
+# Plays in all movies, and is person 500 of Seerr
+ACTOR = uuid("a")
+PERSON = item(ACTOR, "Jason Example", "Person", ProviderIds=dict(Tmdb="500"), Overview="An actor of short films.")
+PEOPLE = [dict(Id=ACTOR, Name="Jason Example", Type="Actor", Role="The driver", PrimaryImageTag="x")]
+ITEMS = {i["Id"]: i for i in MOVIES + EPISODES + SEASONS
+         + [item(SHOW, "Test Show", "Series", Status="Ended"), PERSON]}
 
 
 class Handler(BaseHTTPRequestHandler):
@@ -218,7 +224,25 @@ class Jellyfin(Handler):
                                for e in EPISODES if e["SeasonId"] == query.get("seasonId", e["SeasonId"])])
         if path.endswith("/seasons"):
             return self.items([self.with_watched(season) for season in SEASONS])
+        if path.endswith("/items"):
+            return self.movies({key.lower(): value for key, value in query.items()})
+        if found and found["Type"] == "Movie":
+            found = self.with_seen(found)
         return self.answer(found) if found and "/mediasegments/" not in path else self.items([])
+
+    def movies(self, query):
+        """The watched ones, those of the actor, or the state of some that the app already knows."""
+        movies = [self.with_seen(movie) for movie in MOVIES]
+        if query.get("filters") == "IsPlayed":
+            return self.items([m for m in movies if m["UserData"]["Played"]])
+        if "ids" in query:
+            asked = re.findall(r"[?&]ids=([^&]+)", self.path, re.IGNORECASE)
+            return self.items([m for m in movies if any(m["Id"] in i or m["Id"].replace("-", "") in i for i in asked)])
+        return self.items(movies if "personids" in query else [])
+
+    def with_seen(self, movie):
+        seen = movie["Id"] in [m["Id"] for m in MOVIES[:settings["seen"]]]
+        return movie | dict(UserData=user_data(movie["Id"]) | dict(Played=seen), People=PEOPLE)
 
     def with_watched(self, found):
         """An episode is watched if it's one of the first, a season if all of its episodes are."""
@@ -278,11 +302,13 @@ class Seerr(Handler):
     requests = []
 
     def info(self, kind, number):
-        """Movie 2 and the first season of show 20 are available, movie 3 is on its way."""
+        """Movies 2 and 4 and the first season of show 20 are available, movie 3 is on its way."""
         info = dict(tmdbId=number, seasons=[], requests=[
             r for r in self.requests if (r["type"], r["media"]["tmdbId"]) == (kind, number)])
         if (kind, number) == ("movie", 2):
             return info | dict(status=5, jellyfinMediaId=MOVIE.replace("-", ""))
+        if (kind, number) == ("movie", 4):
+            return info | dict(status=5, jellyfinMediaId=SECOND_MOVIE.replace("-", ""))
         if (kind, number) == ("movie", 3):
             return info | dict(status=3)
         if (kind, number) == ("tv", 20):
@@ -300,6 +326,9 @@ class Seerr(Handler):
                     firstAirDate="2010-06-16", backdropPath=f"/e2e{number}.jpg",
                     overview="A capsule falls from the sky. " * 9, voteAverage=7.2,
                     mediaInfo=self.info("tv", number))
+
+    def person(self):
+        return dict(id=500, mediaType="person", name="Jason Example", profilePath="/e2e500.jpg", knownFor=[])
 
     def page(self, results, query, pages=1):
         self.answer(dict(page=int(query.get("page", 1)), totalPages=pages, results=results))
@@ -335,7 +364,7 @@ class Seerr(Handler):
         if path == "search":
             first = (int(query.get("page", 1)) - 1) * 12 + 1
             movies = [self.movie(n) for n in range(first, first + 12)]
-            return self.page([] if query["query"] == "nothing" else movies, query, pages=3)
+            return self.page([] if query["query"] == "nothing" else [self.person(), *movies], query, pages=3)
         if path == "discover/trending":
             return self.page([self.movie(1), self.show(20), self.movie(2), self.movie(3)], query)
         if path.startswith("discover/tv"):
@@ -345,6 +374,9 @@ class Seerr(Handler):
         if path.endswith("/recommendations"):
             first = int(path.split("/")[1]) * 10 + 1
             return self.page([self.movie(n) for n in range(first, first + 8)], query)
+        if path.endswith("/combined_credits"):
+            movies = [self.movie(n) | dict(character="The driver", voteCount=100 - n) for n in range(1, 13)]
+            return self.answer(dict(id=500, crew=[], cast=[*movies, self.show(20) | dict(character="A guest")]))
         if path == "request" and self.command == "GET":
             return self.page(self.requests[::-1], query)
         if path == "request":
@@ -353,10 +385,13 @@ class Seerr(Handler):
             self.requests[:] = [r for r in self.requests if str(r["id"]) != path.split("/")[1]]
             return self.answer(b"", 204)
         kind, number = path.split("/")
+        credits = dict(cast=[self.person() | dict(character="The driver")], crew=[])
         if kind == "movie":
-            return self.answer(self.movie(int(number)) | dict(runtime=15, genres=[dict(id=1, name="Animation")]))
+            return self.answer(self.movie(int(number)) | dict(runtime=15, credits=credits,
+                                                              genres=[dict(id=1, name="Animation")]))
         seasons = [dict(seasonNumber=n, name=f"Season {n}", episodeCount=6) for n in range(1, 5)]
-        return self.answer(self.show(int(number)) | dict(genres=[dict(id=1, name="Drama")], seasons=seasons))
+        return self.answer(self.show(int(number)) | dict(genres=[dict(id=1, name="Drama")], seasons=seasons,
+                                                         credits=credits))
 
     def add_request(self, request):
         if settings["quota"]:

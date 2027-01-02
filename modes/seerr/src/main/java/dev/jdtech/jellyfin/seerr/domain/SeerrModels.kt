@@ -29,6 +29,8 @@ data class SeerrMedia(
     val backdropUrl: String?,
     /** Null when nobody has requested it yet. */
     val status: SeerrStatus?,
+    /** The item in Jellyfin, when it is available there. */
+    val jellyfinId: UUID? = null,
 )
 
 data class SeerrSeason(val number: Int, val name: String, val status: SeerrStatus?)
@@ -45,6 +47,7 @@ data class SeerrDetails(
     val pendingRequestIds: List<Int>,
     /** The item in Jellyfin, when it is available there. */
     val jellyfinId: UUID?,
+    val cast: List<SeerrPerson> = emptyList(),
 ) {
     val requestableSeasons = seasons.filter { it.status == null }.map { it.number }
 
@@ -56,7 +59,11 @@ data class SeerrDetails(
         }
 }
 
-data class SeerrSearchPage(val items: List<SeerrMedia>, val hasMore: Boolean)
+data class SeerrSearchPage(
+    val items: List<SeerrMedia>,
+    val hasMore: Boolean,
+    val people: List<SeerrPerson> = emptyList(),
+)
 
 enum class SeerrList {
     TRENDING,

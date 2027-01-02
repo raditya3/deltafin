@@ -1,14 +1,26 @@
 package dev.jdtech.jellyfin.seerr.data
 
 import dev.jdtech.jellyfin.seerr.domain.SeerrDetails
+import dev.jdtech.jellyfin.seerr.domain.SeerrFilmography
 import dev.jdtech.jellyfin.seerr.domain.SeerrGenre
 import dev.jdtech.jellyfin.seerr.domain.SeerrMedia
 import dev.jdtech.jellyfin.seerr.domain.SeerrMediaType
+import dev.jdtech.jellyfin.seerr.domain.SeerrPerson
 import dev.jdtech.jellyfin.seerr.domain.SeerrSeason
 import dev.jdtech.jellyfin.seerr.domain.SeerrStatus
+import java.time.LocalDate
 import org.jellyfin.sdk.model.serializer.toUUIDOrNull
 
 private const val IMAGE_URL = "https://image.tmdb.org/t/p"
+
+private const val MAX_CAST = 15
+
+/** In talk shows, documentaries and the like, and not as an actor. */
+private val NOT_ACTING =
+    Regex(
+        "^(self|himself|herself|themselves)\\b|archive footage|uncredited",
+        RegexOption.IGNORE_CASE,
+    )
 
 private const val REQUEST_PENDING = 1
 private const val REQUEST_DECLINED = 3
@@ -34,8 +46,9 @@ private fun toStatus(mediaStatus: Int?): SeerrStatus? =
 internal fun MediaDto.toMedia(): SeerrMedia? =
     SeerrMediaType.entries.find { it.key == mediaType }?.let(::toMedia)
 
-internal fun MediaDto.toMedia(type: SeerrMediaType) =
-    SeerrMedia(
+internal fun MediaDto.toMedia(type: SeerrMediaType): SeerrMedia {
+    val status = toStatus(mediaInfo?.status)
+    return SeerrMedia(
         id = id,
         type = type,
         title = title ?: name.orEmpty(),
@@ -45,8 +58,50 @@ internal fun MediaDto.toMedia(type: SeerrMediaType) =
         rating = voteAverage?.takeIf { it > 0 },
         posterUrl = posterPath?.let { "$IMAGE_URL/w342$it" },
         backdropUrl = backdropPath?.let { "$IMAGE_URL/w1280$it" },
-        status = toStatus(mediaInfo?.status),
+        status = status,
+        jellyfinId =
+            mediaInfo
+                ?.jellyfinMediaId
+                ?.takeIf {
+                    status == SeerrStatus.AVAILABLE || status == SeerrStatus.PARTIALLY_AVAILABLE
+                }
+                ?.toUUIDOrNull(),
     )
+}
+
+/** Null for movies and shows, and for the many people without a picture, whom nobody looks for. */
+internal fun MediaDto.toPerson(): SeerrPerson? {
+    if (mediaType != "person" || profilePath == null) return null
+    return SeerrPerson(id, name.orEmpty(), toPortraitUrl(profilePath))
+}
+
+private fun List<CastDto>.toCast(): List<SeerrPerson> =
+// Somebody can play several roles
+distinctBy {
+    it.id
+}
+    .take(MAX_CAST)
+    .map { SeerrPerson(it.id, it.name.orEmpty(), toPortraitUrl(it.profilePath), it.character) }
+
+private fun toPortraitUrl(path: String?) = path?.let { "$IMAGE_URL/w185$it" }
+
+/** Only what is already released by [today], and where the person is an actor. */
+internal fun FilmographyDto.toFilmography(today: LocalDate): SeerrFilmography {
+    val (movies, shows) =
+        cast
+            .filter { it.character == null || !NOT_ACTING.containsMatchIn(it.character) }
+            .filter {
+                val date = it.releaseDate ?: it.firstAirDate
+                // Like 2010-09-27, so the order of the text is the one of the days
+                !date.isNullOrBlank() && date <= today.toString()
+            }
+            .sortedByDescending { it.voteCount }
+            .mapNotNull { it.toMedia() }
+            .distinctBy { it.type to it.id }
+            .partition { it.type == SeerrMediaType.MOVIE }
+    val (library, otherMovies) = movies.partition { it.jellyfinId != null }
+    return SeerrFilmography(library, otherMovies, shows)
+}
 
 /** With a different picture for each of them, as a popular title belongs to several genres. */
 internal fun List<GenreSliderDto>.toGenres(): List<SeerrGenre> {
@@ -90,14 +145,8 @@ internal fun MediaDto.toDetails(
             requests
                 .filter { it.status == REQUEST_PENDING && it.requestedBy?.id == user.id }
                 .map { it.id },
-        jellyfinId =
-            mediaInfo
-                ?.jellyfinMediaId
-                ?.takeIf {
-                    media.status == SeerrStatus.AVAILABLE ||
-                        media.status == SeerrStatus.PARTIALLY_AVAILABLE
-                }
-                ?.toUUIDOrNull(),
+        jellyfinId = media.jellyfinId,
+        cast = credits?.cast.orEmpty().toCast(),
     )
 }
 

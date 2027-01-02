@@ -24,7 +24,8 @@ Results of the review of the whole app in December 2026.
 - Seerr gets the TMDB numbers of a few titles that the user has watched lately, to recommend similar
   ones. It asks TMDB for them.
 - HTTPS is tried first. If only HTTP works, the same limit as for Jellyfin applies, see below.
-- Posters and backdrops come from `image.tmdb.org`, which sees the IP address of the device.
+- It also gets the TMDB number of an actor whose page the user opens, but not which ones are suggested.
+- Posters, backdrops and portraits come from `image.tmdb.org`, which sees the IP address of the device.
 
 ## How releases are protected
 

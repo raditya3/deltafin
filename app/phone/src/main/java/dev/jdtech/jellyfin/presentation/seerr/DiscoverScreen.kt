@@ -52,11 +52,13 @@ import dev.jdtech.jellyfin.presentation.seerr.components.SeerrFilterSheet
 import dev.jdtech.jellyfin.presentation.seerr.components.SeerrGenreCard
 import dev.jdtech.jellyfin.presentation.seerr.components.SeerrHeroPlaceholder
 import dev.jdtech.jellyfin.presentation.seerr.components.SeerrMediaGrid
+import dev.jdtech.jellyfin.presentation.seerr.components.SeerrPersonRow
 import dev.jdtech.jellyfin.presentation.seerr.components.SeerrRow
 import dev.jdtech.jellyfin.presentation.seerr.components.SeerrSearchField
 import dev.jdtech.jellyfin.presentation.seerr.components.StatusBarScrim
 import dev.jdtech.jellyfin.presentation.seerr.components.dummySeerrGenres
 import dev.jdtech.jellyfin.presentation.seerr.components.dummySeerrMedia
+import dev.jdtech.jellyfin.presentation.seerr.components.dummySeerrPeople
 import dev.jdtech.jellyfin.presentation.seerr.components.text
 import dev.jdtech.jellyfin.presentation.theme.FindroidTheme
 import dev.jdtech.jellyfin.presentation.theme.spacings
@@ -67,6 +69,7 @@ import dev.jdtech.jellyfin.seerr.domain.SeerrFilter
 import dev.jdtech.jellyfin.seerr.domain.SeerrGenre
 import dev.jdtech.jellyfin.seerr.domain.SeerrMedia
 import dev.jdtech.jellyfin.seerr.domain.SeerrMediaType
+import dev.jdtech.jellyfin.seerr.domain.SeerrPerson
 import dev.jdtech.jellyfin.seerr.presentation.browse.SeerrBrowseState
 import dev.jdtech.jellyfin.seerr.presentation.browse.SeerrBrowseViewModel
 import dev.jdtech.jellyfin.seerr.presentation.discover.DiscoverSection
@@ -85,10 +88,11 @@ private val FILTER_ROW_HEIGHT = 48.dp
 /** How far the featured title is scrolled when the bar hides what is below it. */
 private val SOLID_AFTER = 160.dp
 
-/** Helps to find something to watch: with recommendations, by filters, or else by its title. */
+/** Helps to find something to watch: with recommendations, by actor or filters, or by its title. */
 @Composable
 fun DiscoverScreen(
     onMediaClick: (SeerrMedia) -> Unit,
+    onPersonClick: (SeerrPerson) -> Unit,
     onConnectClick: () -> Unit,
     viewModel: DiscoverViewModel = hiltViewModel(),
     browseViewModel: SeerrBrowseViewModel = hiltViewModel(),
@@ -128,6 +132,10 @@ fun DiscoverScreen(
             opensTitle = true
             onMediaClick(it)
         },
+        onPersonClick = {
+            opensTitle = true
+            onPersonClick(it)
+        },
         onConnectClick = onConnectClick,
         onRetryClick = {
             val currentQuery = query
@@ -152,6 +160,7 @@ private fun DiscoverScreenLayout(
     onQueryChange: (String?) -> Unit,
     onFilterChange: (SeerrFilter?) -> Unit,
     onMediaClick: (SeerrMedia) -> Unit,
+    onPersonClick: (SeerrPerson) -> Unit,
     onConnectClick: () -> Unit,
     onRetryClick: () -> Unit,
     onEndReached: () -> Unit,
@@ -188,6 +197,19 @@ private fun DiscoverScreenLayout(
                     onConnectClick = onConnectClick,
                     onRetryClick = onRetryClick,
                     onEndReached = onEndReached,
+                    header =
+                        searchState.people
+                            .ifEmpty { null }
+                            ?.let { people ->
+                                {
+                                    SeerrPersonRow(
+                                        title = stringResource(SeerrR.string.seerr_section_people),
+                                        people = people,
+                                        padding = PaddingValues(),
+                                        onPersonClick = onPersonClick,
+                                    )
+                                }
+                            },
                 )
             filter != null ->
                 SeerrMediaGrid(
@@ -212,6 +234,7 @@ private fun DiscoverScreenLayout(
                         onFilterChange(SeerrFilter(type = type, genreIds = setOf(genre.id)))
                     },
                     onMediaClick,
+                    onPersonClick,
                     onConnectClick,
                     onRetryClick,
                 )
@@ -279,6 +302,7 @@ private fun Home(
     listState: LazyListState,
     onGenreClick: (SeerrMediaType, SeerrGenre) -> Unit,
     onMediaClick: (SeerrMedia) -> Unit,
+    onPersonClick: (SeerrPerson) -> Unit,
     onConnectClick: () -> Unit,
     onRetryClick: () -> Unit,
 ) {
@@ -312,7 +336,15 @@ private fun Home(
             )
         },
     ) {
-        Sections(state, safePadding, contentPadding, listState, onGenreClick, onMediaClick)
+        Sections(
+            state,
+            safePadding,
+            contentPadding,
+            listState,
+            onGenreClick,
+            onMediaClick,
+            onPersonClick,
+        )
     }
 }
 
@@ -324,6 +356,7 @@ private fun Sections(
     listState: LazyListState,
     onGenreClick: (SeerrMediaType, SeerrGenre) -> Unit,
     onMediaClick: (SeerrMedia) -> Unit,
+    onPersonClick: (SeerrPerson) -> Unit,
 ) {
     val featured = state.featured
     val rowPadding = contentPadding.horizontal()
@@ -351,6 +384,16 @@ private fun Sections(
         }
         itemsIndexed(recommendations, key = { index, _ -> "recommendation-$index" }) { _, section ->
             SeerrRow(section.text(), section.items, rowPadding, onMediaClick)
+        }
+        if (state.actors.isNotEmpty()) {
+            item(key = "actors") {
+                SeerrPersonRow(
+                    title = stringResource(SeerrR.string.seerr_section_actors),
+                    people = state.actors,
+                    padding = rowPadding,
+                    onPersonClick = onPersonClick,
+                )
+            }
         }
         SeerrMediaType.entries.forEach { type ->
             val genres = state.genres[type].orEmpty()
@@ -410,11 +453,12 @@ private fun DiscoverPreview(
             DiscoverScreenLayout(
                 state = state,
                 browseState = SeerrBrowseState(filter = filter, items = items),
-                searchState = SeerrSearchState(query = query.orEmpty(), items = items),
+                searchState = SeerrSearchState(query.orEmpty(), items, dummySeerrPeople),
                 query = query,
                 onQueryChange = {},
                 onFilterChange = {},
                 onMediaClick = {},
+                onPersonClick = {},
                 onConnectClick = {},
                 onRetryClick = {},
                 onEndReached = {},
@@ -436,6 +480,7 @@ private fun DiscoverScreenLayoutPreview() {
                     DiscoverSection(SeerrR.string.seerr_section_requests, items),
                 ),
             genres = dummySeerrGenres,
+            actors = dummySeerrPeople,
             featured =
                 items.map {
                     val title = SeerrR.string.seerr_section_watched

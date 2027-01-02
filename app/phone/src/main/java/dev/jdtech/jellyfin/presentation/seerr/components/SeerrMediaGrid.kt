@@ -21,7 +21,7 @@ import dev.jdtech.jellyfin.presentation.theme.spacings
 import dev.jdtech.jellyfin.presentation.utils.GridCellsAdaptiveWithMinColumns
 import dev.jdtech.jellyfin.seerr.domain.SeerrMedia
 
-/** What was found, which continues at the end. */
+/** What was found, which continues at the end. The [header] is above it, and scrolls with it. */
 @Composable
 fun SeerrMediaGrid(
     items: List<SeerrMedia>,
@@ -34,8 +34,9 @@ fun SeerrMediaGrid(
     onConnectClick: () -> Unit,
     onRetryClick: () -> Unit,
     onEndReached: () -> Unit,
+    header: (@Composable () -> Unit)? = null,
 ) {
-    if (items.isEmpty()) {
+    if (items.isEmpty() && header == null) {
         Box(modifier = Modifier.fillMaxSize(), contentAlignment = Alignment.Center) {
             when {
                 isLoading -> CircularProgressIndicator()
@@ -57,6 +58,9 @@ fun SeerrMediaGrid(
         verticalArrangement = Arrangement.spacedBy(MaterialTheme.spacings.small),
         horizontalArrangement = Arrangement.spacedBy(MaterialTheme.spacings.small),
     ) {
+        if (header != null) {
+            item(key = "header", span = { GridItemSpan(maxLineSpan) }) { header() }
+        }
         items(items, key = { "${it.type}-${it.id}" }) { media ->
             SeerrSearchCard(media = media, onClick = { onMediaClick(media) })
         }
