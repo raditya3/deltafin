@@ -24,6 +24,7 @@ import dev.jdtech.jellyfin.models.ServerAddress
 import dev.jdtech.jellyfin.models.ServerWithAddressAndUser
 import dev.jdtech.jellyfin.models.ServerWithAddresses
 import dev.jdtech.jellyfin.models.ServerWithAddressesAndUsers
+import dev.jdtech.jellyfin.models.StoredVideo
 import dev.jdtech.jellyfin.models.User
 import java.util.UUID
 import kotlinx.coroutines.flow.Flow
@@ -278,6 +279,12 @@ interface ServerDatabaseDao {
     fun observeVideoDownload(sourceId: String): Flow<DownloadDto?>
 
     @Query("SELECT * FROM downloads") suspend fun getDownloads(): List<DownloadDto>
+
+    /** Every video on the device, with the state of its download if it isn't finished. */
+    @Query(
+        "SELECT sources.itemId AS itemId, episodes.seriesId AS showId, sources.path AS path, downloads.state AS state, downloads.downloadedBytes AS downloadedBytes, downloads.totalBytes AS totalBytes FROM sources LEFT JOIN episodes ON episodes.id = sources.itemId LEFT JOIN downloads ON downloads.sourceId = sources.id AND downloads.type = 'VIDEO'",
+    )
+    fun observeStoredVideos(): Flow<List<StoredVideo>>
 
     /** The videos of a season or show that are not finished, in the order of the queue. */
     @Query(

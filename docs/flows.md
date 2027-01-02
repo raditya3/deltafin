@@ -29,12 +29,12 @@ If you change a flow, change its row and its tests as well.
 |---|---|---|
 | Home screen | Shows suggestions, continue watching, next up and libraries, as chosen in the settings | `FilmViewModelsTest` |
 | Libraries | Lists items, and remembers the sorting | `FilmViewModelsTest` |
-| Collections, favorites, downloads | Grouped by movies, shows and episodes | `FilmViewModelsTest` |
-| Movie, show, season, episode, person | Shows the details | `FilmViewModelsTest`, `JellyfinRepositoryTest` |
+| Collections, favorites, downloads | Grouped by movies, shows and episodes. An empty page says so, like a server without libraries for the user | `FilmViewModelsTest` |
+| Movie, show, season, episode, person | Shows the details. A movie or episode shows the new position as soon as the player has stored it | `FilmViewModelsTest`, `JellyfinRepositoryTest` |
 | Posters, backdrops and logos | Loaded from Jellyfin in about the size they are shown, in a few steps so that stored images are used again. The server never enlarges them | `JellyfinImageSizeTest` |
 | Search | Finds items, and ignores an empty text. Says when nothing was found, which on the phone leads to the same search in Discover if Seerr is connected. A failed search is shown as an error with a retry button, without the results of another text | `FilmViewModelsTest`, `JellyfinRepositoryTest` |
 | Mark as played or favorite | Sent to the server right away, or kept for later when it can't be reached | `FilmViewModelsTest`, `JellyfinRepositoryTest` |
-| Server can't be reached | Shows an error with a retry button. Downloaded items are opened from the device | `FilmViewModelsTest`, `JellyfinRepositoryTest` |
+| Server can't be reached | Shows an error with a retry button. Downloaded items are opened from the device. The home screen of the phone also leads to the downloads, and does so as well when the server is slow | `FilmViewModelsTest`, `JellyfinRepositoryTest` |
 
 ## Download (phone only)
 
@@ -58,6 +58,7 @@ If you change a flow, change its row and its tests as well.
 | Connection is lost | Continues at the same byte, never from the beginning | `ResumableFileDownloaderTest`, `DownloadFlowTest` |
 | App is closed or killed | The remaining downloads are scheduled again. The file is checked against the last safe position | `DownloadSchedulerTest`, `ResumableFileDownloaderTest` |
 | File changes on the server | Starts over instead of mixing two versions | `ResumableFileDownloaderTest`, `MediaIndexDownloaderTest` |
+| List of downloads | Says for every movie how much is downloaded and why it isn't finished, or its size. Shows say how many episodes are finished | `DownloadSummariesTest` |
 | Pause, resume, cancel, retry | Stops writing first. Cancelling removes all files | `DownloadFlowTest`, `DownloadGateTest`, `DownloadQueueTest` |
 | Several downloads | One after another. A server that can't be reached doesn't block the others | `DownloadQueueTest` |
 | Battery is low | Waits for the charger or the chosen level. "Start now" skips this once | `BatteryRuleTest`, `DownloadFlowTest`, `DownloadSchedulerTest`, `DownloadWorkerTest` |
@@ -131,6 +132,7 @@ These have no automated test. Check the ones that a change touches on a device o
 - When Android really starts, stops or freezes the background download. The tests check what the app
   asks for, not what the device does. Samsung phones can freeze apps earlier than others
 - Tapping the notifications
+- The names of buttons that only have an icon, with TalkBack or `ui` of `e2e/device.sh`
 - From a library search without a result to Discover, which has to search the same text. Without Seerr there
   is only a hint
 - Moving the settings to a new phone with an Android backup

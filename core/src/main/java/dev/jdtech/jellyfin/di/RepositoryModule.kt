@@ -11,6 +11,7 @@ import dev.jdtech.jellyfin.repository.JellyfinRepository
 import dev.jdtech.jellyfin.repository.JellyfinRepositoryImpl
 import dev.jdtech.jellyfin.repository.JellyfinRepositoryOfflineImpl
 import dev.jdtech.jellyfin.repository.LocalFallback
+import dev.jdtech.jellyfin.repository.PlaybackStops
 import dev.jdtech.jellyfin.settings.domain.AppPreferences
 import javax.inject.Singleton
 
@@ -65,4 +66,6 @@ object RepositoryModule {
         jellyfinRepository: JellyfinRepository,
         jellyfinRepositoryOfflineImpl: JellyfinRepositoryOfflineImpl,
     ): LocalFallback = LocalFallback(jellyfinRepository, jellyfinRepositoryOfflineImpl)
+
+    @Singleton @Provides fun providePlaybackStops(): PlaybackStops = PlaybackStops()
 }
