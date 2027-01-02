@@ -17,7 +17,7 @@ emulator can't show.
 | Step | Where | Server | What for |
 |---|---|---|---|
 | 1 | Unit tests | Pretend server of `testing` | Everything in `docs/flows.md` |
-| 2 | Emulator | Pretend servers of `e2e` | Every changed flow, including errors, outages and slow networks |
+| 2 | Emulator, also as a budget phone | Pretend servers of `e2e` | Every changed flow, including errors, outages and slow networks |
 | 3 | Emulator | The user's real servers | Login, real videos, real Seerr. Only if the change touches the servers |
 | 4 | S26 Ultra | The user's real servers | What only a Samsung phone shows. Only when steps 1 to 3 pass |
 
@@ -38,6 +38,7 @@ Bash, from the root of the project. Every new shell has to load them again:
 - Look: `ui` lists the texts on the screen, `shot name` saves a picture in `e2e/.cache`.
 - Tap: `tap_text Play`, `tap_field 1`, `tap_button 3`, `tap_add`, `open_settings`, `back`, `type_text "two words"`, `enter`.
 - Check: `playing`, `downloads`, `crashes`, and `e2e/.cache/servers.log` for what the app has asked the server.
+- Measure: `start_time`, `memory`, `smooth`, see "Budget phone" below.
 - App: `install_app`, `open_app`, `close_app`. `reset_app` only works on the emulator.
 
 They do nothing while another app is in front. Look with `ui` before and after a tap, never tap blindly.
@@ -71,6 +72,10 @@ Then go through the changed flow. Some examples:
 - **Offline**: `wifi off`, later `wifi on`.
 - **Seerr**: `open_settings`, `tap_text Seerr`, `tap_field 1`, `type_text 127.0.0.1:5055`, `enter`. The errors
   are `server quickconnect=0` (password `test1234`), `server expired=1` and `server quota=1`.
+- **Budget phone**: `stop_emulator`, then `BUDGET=1 use_emulator` starts it with 4 GB of memory, 2 cores and an
+  HD+ screen. `start_time`, `memory`, and `smooth` after scrolling have to stay within the limits of
+  `docs/principles.md`. The processor of the PC is faster than the one of a phone, so a good start time here
+  proves nothing, but a worse one than before is a problem. A debug build is slower than a release.
 - **App killed**: `close_app` is "Force stop", after which Android starts nothing until the app is opened. For
   the normal case, go to the home screen and run `adb shell am kill $APP`.
 
