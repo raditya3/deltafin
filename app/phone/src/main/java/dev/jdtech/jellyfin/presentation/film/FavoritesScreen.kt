@@ -36,6 +36,7 @@ fun FavoritesScreen(
                 is CollectionAction.OnBackClick -> navigateBack()
             }
         },
+        emptyText = stringResource(CoreR.string.no_favorites),
     )
 }
 
