@@ -30,7 +30,7 @@ fun StorageSelectionDialog(
     onSwitchQualityClick: () -> Unit = {},
 ) {
     BaseDialog(
-        title = stringResource(CoreR.string.select_storage_location),
+        title = stringResource(CoreR.string.download_button_description),
         onDismiss = onDismiss,
     ) {
         Column(
@@ -53,6 +53,17 @@ fun StorageSelectionDialog(
                     SwitchQualityButton(state, onSwitchQualityClick)
                 }
             }
+            Text(
+                text = stringResource(CoreR.string.download_save_to),
+                modifier =
+                    Modifier.padding(
+                        start = MaterialTheme.spacings.default,
+                        top = MaterialTheme.spacings.medium,
+                        end = MaterialTheme.spacings.default,
+                    ),
+                color = MaterialTheme.colorScheme.primary,
+                style = MaterialTheme.typography.titleSmall,
+            )
             storageLocations.forEachIndexed { i, storageLocation ->
                 Row(
                     modifier =
