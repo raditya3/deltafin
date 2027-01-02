@@ -9,7 +9,7 @@ export PANEL_E2E=$PANEL/..
 . "$PANEL_E2E/device.sh"
 is_phone && { echo "the panel only uses the emulator"; exit 1; }
 booted || { echo "first run use_emulator"; exit 1; }
-curl -sf localhost:18096/e2e -o /dev/null || { echo "first run start_servers"; exit 1; }
+curl -sf "$SERVERS/e2e" -o /dev/null || { echo "first run start_servers"; exit 1; }
 
 ROUNDS=$OUT/panel
 if [ $# = 0 ]; then
