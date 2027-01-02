@@ -4,6 +4,10 @@
 E2E=$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)
 OUT=$E2E/.cache
 APP=io.github.raditya3.deltafin.debug
+# Optional, to run next to another emulator and its servers: export EMULATOR_PORT=5556 JELLYFIN_PORT=18097
+# SEERR_PORT=5056, and AVD=name for another device. The app uses the same addresses either way
+EMULATOR=emulator-${EMULATOR_PORT:-5554}
+SERVERS=localhost:${JELLYFIN_PORT:-18096}
 mkdir -p "$OUT"
 
 SDK=${ANDROID_HOME:-$(sed -n 's/^sdk.dir=//p' "$E2E/../local.properties" | tr -d '\r' | sed 's/\\\(.\)/\1/g')}
@@ -19,11 +23,11 @@ booted() { [ "$(adb shell getprop sys.boot_completed 2>/dev/null | tr -d '\r')" 
 # Starts the emulator if it isn't running. Another device than the first S26: AVD=name use_emulator
 # As a phone of 15,000 to 20,000 rupees, see docs/principles.md: BUDGET=1 use_emulator
 use_emulator() {
-    SERIAL=emulator-5554; echo $SERIAL >"$OUT/serial"
+    SERIAL=$EMULATOR; echo "$SERIAL" >"$OUT/serial"
     booted || {
         local avd=${AVD:-$("$SDK/emulator/emulator" -list-avds | tr -d '\r' | grep -m1 S26)}
         # Without the snapshot, because it keeps the memory and cores it was made with
-        nohup "$SDK/emulator/emulator" -avd "${avd:?no S26 emulator found, set AVD}" -no-snapshot-save \
+        nohup "$SDK/emulator/emulator" -avd "${avd:?no S26 emulator found, set AVD}" -port "${EMULATOR#emulator-}" -no-snapshot-save \
             ${BUDGET:+-no-snapshot-load -memory 4096 -cores 2} \
             -no-boot-anim -no-audio >"$OUT/emulator.log" 2>&1 &
         wait_for 90 booted || { echo "the emulator doesn't start, see $OUT/emulator.log"; return 1; }
@@ -50,7 +54,7 @@ wifi() {
     adb shell "svc data enable; svc wifi enable; sleep 3; cmd wifi connect-network AndroidWifi open" >/dev/null
     wait_for 30 wifi_connected || { echo "Wi-Fi doesn't connect"; return 1; }
 }
-stop_emulator() { SERIAL=emulator-5554 adb emu kill; }
+stop_emulator() { SERIAL=$EMULATOR adb emu kill; }
 
 use_phone() {
     SERIAL=$("$SDK/platform-tools/adb" devices | tr -d '\r' | awk '$2=="device" && $1!~/^emulator/ {print $1; exit}')
@@ -62,13 +66,13 @@ locked() { adb shell dumpsys window | grep -am1 isKeyguardShowing= | grep -q tru
 
 # Starts the pretend servers and lets the device reach them
 start_servers() {
-    curl -sf localhost:18096/e2e >/dev/null || {
+    curl -sf "$SERVERS/e2e" >/dev/null || {
         nohup python -u "$E2E/servers.py" >"$OUT/servers.log" 2>&1 &
-        wait_for 15 curl -sf localhost:18096/e2e -o /dev/null || { cat "$OUT/servers.log"; return 1; }
+        wait_for 15 curl -sf "$SERVERS/e2e" -o /dev/null || { cat "$OUT/servers.log"; return 1; }
     }
-    adb reverse tcp:18096 tcp:18096 >/dev/null && adb reverse tcp:5055 tcp:5055 >/dev/null && echo "servers are ready"
+    adb reverse tcp:18096 "tcp:${JELLYFIN_PORT:-18096}" >/dev/null && adb reverse tcp:5055 "tcp:${SEERR_PORT:-5055}" >/dev/null && echo "servers are ready"
 }
-server() { curl -s "localhost:18096/e2e?$1"; echo; }
+server() { curl -s "$SERVERS/e2e?$1"; echo; }
 stop_servers() { adb reverse --remove-all 2>/dev/null; server stop=1; }
 
 # Records a short video of the emulator for the servers, restart them afterwards

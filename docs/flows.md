@@ -27,7 +27,7 @@ If you change a flow, change its row and its tests as well.
 
 | Flow | What happens | Tests |
 |---|---|---|
-| Home screen | Shows suggestions, continue watching, next up and libraries, as chosen in the settings | `FilmViewModelsTest` |
+| Home screen | Shows suggestions, continue watching, next up and libraries, as chosen in the settings. They load at the same time, so a slow or failed one doesn't delay the others | `FilmViewModelsTest` |
 | Libraries | Lists items, and remembers the sorting | `FilmViewModelsTest` |
 | Collections, favorites, downloads | Grouped by movies, shows and episodes | `FilmViewModelsTest` |
 | Movie, show, season, episode, person | Shows the details | `FilmViewModelsTest`, `JellyfinRepositoryTest` |
@@ -88,7 +88,7 @@ If you change a flow, change its row and its tests as well.
 | Flow | What happens | Tests |
 |---|---|---|
 | Offline mode | Lists and searches the downloads, and finds the next episode | `JellyfinRepositoryTest` |
-| Continue watching without a connection | The home screen lists the downloads that were started, also when offline mode is off | `FilmViewModelsTest`, `JellyfinRepositoryTest` |
+| Continue watching without a connection | The home screen lists the downloads that were started, also when offline mode is off. They show right away, until the server has answered | `FilmViewModelsTest`, `JellyfinRepositoryTest` |
 | Watch without a connection | The position is kept, and sent once when the server is back | `JellyfinRepositoryTest`, `SyncWorkerTest` |
 
 ## Settings
