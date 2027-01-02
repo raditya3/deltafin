@@ -80,6 +80,21 @@ class SyncWorkerTest {
     }
 
     @Test
+    fun `sends what was watched before the download was deleted`() = runBlocking {
+        addUserData(toBeSynced = true)
+        environment.database.deleteMovie(TestItems.MOVIE_ID)
+        environment.database.deleteSyncedUserData(TestItems.MOVIE_ID)
+
+        sync()
+
+        val body = environment.server.requests.single().body!!.utf8()
+        assertTrue(body, "\"PlaybackPositionTicks\":1234" in body)
+        assertNull(
+            environment.database.getUserData(TestItems.MOVIE_ID, TestEnvironment.USER_ID),
+        )
+    }
+
+    @Test
     fun `sends nothing that the server already has`() = runBlocking {
         addUserData(toBeSynced = false)
 

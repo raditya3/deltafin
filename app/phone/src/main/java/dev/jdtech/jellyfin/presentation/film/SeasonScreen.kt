@@ -33,8 +33,11 @@ import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.tooling.preview.PreviewScreenSizes
 import androidx.compose.ui.unit.dp
 import androidx.hilt.lifecycle.viewmodel.compose.hiltViewModel
+import androidx.lifecycle.compose.LifecycleResumeEffect
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import dev.jdtech.jellyfin.PlayerActivity
+import dev.jdtech.jellyfin.core.presentation.downloader.DeleteDownloadsAction
+import dev.jdtech.jellyfin.core.presentation.downloader.DeleteDownloadsViewModel
 import dev.jdtech.jellyfin.core.presentation.downloader.EpisodeDownloadAction
 import dev.jdtech.jellyfin.core.presentation.downloader.EpisodeDownloadState
 import dev.jdtech.jellyfin.core.presentation.downloader.EpisodeDownloadViewModel
@@ -43,7 +46,7 @@ import dev.jdtech.jellyfin.film.presentation.season.SeasonAction
 import dev.jdtech.jellyfin.film.presentation.season.SeasonState
 import dev.jdtech.jellyfin.film.presentation.season.SeasonViewModel
 import dev.jdtech.jellyfin.models.FindroidItem
-import dev.jdtech.jellyfin.models.isDownloaded
+import dev.jdtech.jellyfin.presentation.film.components.DeleteDownloads
 import dev.jdtech.jellyfin.presentation.film.components.Direction
 import dev.jdtech.jellyfin.presentation.film.components.EpisodeCard
 import dev.jdtech.jellyfin.presentation.film.components.EpisodeDownloadSection
@@ -55,6 +58,7 @@ import dev.jdtech.jellyfin.presentation.theme.FindroidTheme
 import dev.jdtech.jellyfin.presentation.theme.spacings
 import dev.jdtech.jellyfin.presentation.utils.LocalOfflineMode
 import dev.jdtech.jellyfin.presentation.utils.rememberSafePadding
+import dev.jdtech.jellyfin.utils.ObserveAsEvents
 import java.util.UUID
 import org.jellyfin.sdk.model.api.BaseItemKind
 
@@ -67,13 +71,26 @@ fun SeasonScreen(
     navigateToSeries: (seriesId: UUID) -> Unit,
     viewModel: SeasonViewModel = hiltViewModel(),
     downloadViewModel: EpisodeDownloadViewModel = hiltViewModel(),
+    deleteViewModel: DeleteDownloadsViewModel = hiltViewModel(),
 ) {
     val context = LocalContext.current
     val state by viewModel.state.collectAsStateWithLifecycle()
     val downloadState by downloadViewModel.state.collectAsStateWithLifecycle()
+    val deleteState by deleteViewModel.state.collectAsStateWithLifecycle()
+    val isOfflineMode = LocalOfflineMode.current
 
     LaunchedEffect(true) { viewModel.loadSeason(seasonId = seasonId) }
     LaunchedEffect(seasonId) { downloadViewModel.observe(seasonId) }
+    ObserveAsEvents(deleteViewModel.events) { event ->
+        // Offline mode only knows what is on the device
+        if (event.isEverything && isOfflineMode) navigateBack()
+        else viewModel.loadSeason(seasonId = seasonId)
+    }
+    // The last episode was deleted on the screen above this one
+    LifecycleResumeEffect(state.error, isOfflineMode) {
+        if (state.error != null && isOfflineMode) navigateBack()
+        onPauseOrDispose {}
+    }
 
     SeasonScreenLayout(
         state = state,
@@ -95,7 +112,9 @@ fun SeasonScreen(
         },
         downloadState = downloadState,
         onDownloadAction = downloadViewModel::onAction,
+        onDeleteAction = deleteViewModel::onAction,
     )
+    DeleteDownloads(state = deleteState, onAction = deleteViewModel::onAction)
 }
 
 @Composable
@@ -104,6 +123,7 @@ private fun SeasonScreenLayout(
     onAction: (SeasonAction) -> Unit,
     downloadState: EpisodeDownloadState = EpisodeDownloadState(),
     onDownloadAction: (EpisodeDownloadAction) -> Unit = {},
+    onDeleteAction: (DeleteDownloadsAction) -> Unit = {},
 ) {
     val isOfflineMode = LocalOfflineMode.current
     val safePadding = rememberSafePadding()
@@ -188,6 +208,15 @@ private fun SeasonScreenLayout(
                                 )
                             }
                                 .takeIf { !isOfflineMode && state.episodes.isNotEmpty() },
+                        onDeleteDownloadsClick = {
+                                onDeleteAction(
+                                    DeleteDownloadsAction.Open(
+                                        season.id,
+                                        "${season.seriesName}, ${season.name}",
+                                    ),
+                                )
+                            }
+                                .takeIf { downloadState.progress.downloadedIds.isNotEmpty() },
                     )
                     EpisodeDownloadSection(
                         state = downloadState,
@@ -200,9 +229,7 @@ private fun SeasonScreenLayout(
                         episode = episode,
                         onClick = { onAction(SeasonAction.NavigateToItem(episode)) },
                         modifier = Modifier.padding(start = paddingStart, end = paddingEnd),
-                        isDownloaded =
-                            episode.isDownloaded() ||
-                                episode.id in downloadState.progress.downloadedIds,
+                        isDownloaded = episode.id in downloadState.progress.downloadedIds,
                     )
                 }
             }

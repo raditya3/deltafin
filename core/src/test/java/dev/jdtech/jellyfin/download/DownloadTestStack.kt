@@ -104,6 +104,8 @@ class DownloadTestStack(environment: TestEnvironment, processor: DownloadPartPro
     fun createEpisodeDownloads(repository: JellyfinRepository) =
         EpisodeDownloads(repository, database, downloader, storage, conditions, network, planner)
 
+    val storedDownloads = StoredDownloads(database, downloader, preferences)
+
     val files: List<File>
         get() =
             (storage.videoDirectories + storage.itemRoots).flatMap { root ->

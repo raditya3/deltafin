@@ -24,6 +24,8 @@ import androidx.compose.ui.tooling.preview.PreviewScreenSizes
 import androidx.hilt.lifecycle.viewmodel.compose.hiltViewModel
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import dev.jdtech.jellyfin.core.R as CoreR
+import dev.jdtech.jellyfin.core.presentation.downloader.DeleteDownloadsAction
+import dev.jdtech.jellyfin.core.presentation.downloader.DeleteDownloadsViewModel
 import dev.jdtech.jellyfin.core.presentation.dummy.dummyMovies
 import dev.jdtech.jellyfin.film.presentation.collection.CollectionAction
 import dev.jdtech.jellyfin.film.presentation.collection.CollectionState
@@ -32,16 +34,21 @@ import dev.jdtech.jellyfin.models.CollectionSection
 import dev.jdtech.jellyfin.models.FindroidItem
 import dev.jdtech.jellyfin.models.UiText
 import dev.jdtech.jellyfin.presentation.film.components.CollectionGrid
+import dev.jdtech.jellyfin.presentation.film.components.DeleteDownloads
 import dev.jdtech.jellyfin.presentation.theme.FindroidTheme
+import dev.jdtech.jellyfin.utils.ObserveAsEvents
 
 @Composable
 fun DownloadsScreen(
     onItemClick: (item: FindroidItem) -> Unit,
     viewModel: DownloadsViewModel = hiltViewModel(),
+    deleteViewModel: DeleteDownloadsViewModel = hiltViewModel(),
 ) {
     val state by viewModel.state.collectAsStateWithLifecycle()
+    val deleteState by deleteViewModel.state.collectAsStateWithLifecycle()
 
     LaunchedEffect(true) { viewModel.loadItems() }
+    ObserveAsEvents(deleteViewModel.events) { viewModel.loadItems() }
 
     DownloadsScreenLayout(
         state = state,
@@ -51,12 +58,20 @@ fun DownloadsScreen(
                 is CollectionAction.OnBackClick -> Unit
             }
         },
+        onDeleteClick = { item ->
+            deleteViewModel.onAction(DeleteDownloadsAction.Open(item.id, item.name))
+        },
     )
+    DeleteDownloads(state = deleteState, onAction = deleteViewModel::onAction)
 }
 
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
-private fun DownloadsScreenLayout(state: CollectionState, onAction: (CollectionAction) -> Unit) {
+private fun DownloadsScreenLayout(
+    state: CollectionState,
+    onAction: (CollectionAction) -> Unit,
+    onDeleteClick: (FindroidItem) -> Unit = {},
+) {
     val scrollBehavior = TopAppBarDefaults.pinnedScrollBehavior()
 
     Scaffold(
@@ -83,7 +98,12 @@ private fun DownloadsScreenLayout(state: CollectionState, onAction: (CollectionA
             }
         }
 
-        CollectionGrid(sections = state.sections, innerPadding = innerPadding, onAction = onAction)
+        CollectionGrid(
+            sections = state.sections,
+            innerPadding = innerPadding,
+            onAction = onAction,
+            onDeleteDownloadsClick = onDeleteClick,
+        )
     }
 }
 

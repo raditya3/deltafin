@@ -289,7 +289,8 @@ constructor(
         }
         database.deleteMediaStreamsBySourceId(source.id)
 
-        database.deleteUserData(item.id)
+        // What was watched offline is still sent to the server later
+        database.deleteSyncedUserData(item.id)
 
         storage.deleteItemFiles(item.id)
     }
