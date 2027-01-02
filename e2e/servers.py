@@ -405,8 +405,8 @@ class Seerr(Handler):
 
 if __name__ == "__main__":
     print("video", "real" if REAL.exists() else "random", len(VIDEO), "sha256", hashlib.sha256(VIDEO).hexdigest())
-    seerr = ThreadingHTTPServer(("127.0.0.1", 5055), Seerr)
+    seerr = ThreadingHTTPServer(("127.0.0.1", int(os.environ.get("SEERR_PORT", 5055))), Seerr)
     threading.Thread(target=seerr.serve_forever, daemon=True).start()
-    jellyfin = ThreadingHTTPServer(("127.0.0.1", 18096), Jellyfin)
+    jellyfin = ThreadingHTTPServer(("127.0.0.1", int(os.environ.get("JELLYFIN_PORT", 18096))), Jellyfin)
     print("ready", flush=True)
     jellyfin.serve_forever()
