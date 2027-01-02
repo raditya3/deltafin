@@ -149,7 +149,7 @@ fun ItemButtonsBar(
                         contentDescription =
                             stringResource(
                                 if (item.played) CoreR.string.unmark_as_played
-                                else CoreR.string.mark_as_played
+                                else CoreR.string.mark_as_played,
                             ),
                         tint = if (item.played) Color.Red else LocalContentColor.current,
                     )

@@ -51,7 +51,7 @@ fun HomeMessage(
         Text(
             text =
                 stringResource(
-                    if (hasError) FilmR.string.home_error else FilmR.string.home_loading
+                    if (hasError) FilmR.string.home_error else FilmR.string.home_loading,
                 ),
             style = MaterialTheme.typography.bodyLarge,
         )
