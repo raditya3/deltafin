@@ -25,6 +25,7 @@ import androidx.compose.material3.pulltorefresh.rememberPullToRefreshState
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.MutableState
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.key
 import androidx.compose.runtime.mutableStateOf
@@ -90,6 +91,7 @@ private val SOLID_AFTER = 160.dp
 fun DiscoverScreen(
     onMediaClick: (SeerrMedia) -> Unit,
     onConnectClick: () -> Unit,
+    librarySearch: MutableState<String?>,
     viewModel: DiscoverViewModel = hiltViewModel(),
     browseViewModel: SeerrBrowseViewModel = hiltViewModel(),
     searchViewModel: SeerrSearchViewModel = hiltViewModel(),
@@ -109,6 +111,13 @@ fun DiscoverScreen(
         onDispose {
             if (!opensTitle && activity?.isChangingConfigurations != true)
                 viewModel.changeFeatured()
+        }
+    }
+    // Continue with what wasn't found in the library, but only once
+    LaunchedEffect(librarySearch.value) {
+        librarySearch.value?.let {
+            query = it
+            librarySearch.value = null
         }
     }
     LaunchedEffect(query) { searchViewModel.search(query.orEmpty()) }
