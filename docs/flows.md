@@ -32,7 +32,7 @@ If you change a flow, change its row and its tests as well.
 | Collections, favorites, downloads | Grouped by movies, shows and episodes | `FilmViewModelsTest` |
 | Movie, show, season, episode, person | Shows the details | `FilmViewModelsTest`, `JellyfinRepositoryTest` |
 | Posters, backdrops and logos | Loaded from Jellyfin in about the size they are shown, in a few steps so that stored images are used again. The server never enlarges them | `JellyfinImageSizeTest` |
-| Search | Finds items, and ignores an empty text | `FilmViewModelsTest`, `JellyfinRepositoryTest` |
+| Search | Finds items, and ignores an empty text. Says when nothing was found, which on the phone leads to the same search in Discover if Seerr is connected. A failed search is shown as an error with a retry button, without the results of another text | `FilmViewModelsTest`, `JellyfinRepositoryTest` |
 | Mark as played or favorite | Sent to the server right away, or kept for later when it can't be reached | `FilmViewModelsTest`, `JellyfinRepositoryTest` |
 | Server can't be reached | Shows an error with a retry button. Downloaded items are opened from the device | `FilmViewModelsTest`, `JellyfinRepositoryTest` |
 
@@ -131,6 +131,8 @@ These have no automated test. Check the ones that a change touches on a device o
 - When Android really starts, stops or freezes the background download. The tests check what the app
   asks for, not what the device does. Samsung phones can freeze apps earlier than others
 - Tapping the notifications
+- From a library search without a result to Discover, which has to search the same text. Without Seerr there
+  is only a hint
 - Moving the settings to a new phone with an Android backup
 - The TV app as a whole. It shares the view models and the player with the phone app
 - Things that Findroid doesn't support offline: favorites, persons, and the list of a whole library

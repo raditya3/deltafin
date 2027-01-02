@@ -25,17 +25,18 @@ class SearchViewModel @Inject constructor(private val repository: JellyfinReposi
         currentJob = viewModelScope.launch {
             try {
                 if (query.isBlank()) {
-                    _state.emit(SearchState(items = emptyList(), loading = false))
+                    _state.emit(SearchState())
                     return@launch
                 }
 
-                _state.emit(_state.value.copy(loading = true))
+                _state.emit(_state.value.copy(query = query, loading = true, error = null))
                 val items = repository.getSearchItems(query)
 
-                _state.emit(SearchState(items = items, loading = false))
+                _state.emit(SearchState(query = query, items = items))
             } catch (_: CancellationException) {} catch (e: Exception) {
                 Timber.e(e)
-                _state.emit(_state.value.copy(loading = false))
+                // Don't show what was found for another text
+                _state.emit(SearchState(query = query, error = e))
             }
         }
     }
@@ -44,6 +45,9 @@ class SearchViewModel @Inject constructor(private val repository: JellyfinReposi
         when (action) {
             is SearchAction.Search -> {
                 search(query = action.query)
+            }
+            is SearchAction.OnRetryClick -> {
+                search(query = _state.value.query)
             }
             else -> Unit
         }

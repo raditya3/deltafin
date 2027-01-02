@@ -18,6 +18,12 @@ class Navigator(private val state: NavigationState) {
         }
     }
 
+    /** Switches to the top level [route], and closes everything that was opened from it. */
+    fun navigateToRoot(route: NavKey) {
+        state.backStacks[route]?.truncateTo(1)
+        navigate(route)
+    }
+
     /**
      * Navigates back. If the active back stack is at its base (a top level route), switches to the
      * start route's stack instead.

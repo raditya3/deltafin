@@ -53,6 +53,7 @@ fun FilmSearchBar(
     modifier: Modifier = Modifier,
     paddingStart: Dp = 0.dp,
     paddingEnd: Dp = 0.dp,
+    onSearchInDiscover: ((String) -> Unit)? = null,
 ) {
     val scope = rememberCoroutineScope()
 
@@ -146,6 +147,14 @@ fun FilmSearchBar(
     )
 
     ExpandedFullScreenSearchBar(state = searchBarState, inputField = inputField) {
+        if (state.error != null || state.hasNoResults) {
+            SearchMessage(
+                state = state,
+                onRetryClick = { onAction(SearchAction.OnRetryClick) },
+                onSearchInDiscover = onSearchInDiscover,
+            )
+            return@ExpandedFullScreenSearchBar
+        }
         LazyVerticalGrid(
             columns = GridCellsAdaptiveWithMinColumns(minSize = 160.dp, minColumns = 2),
             modifier = Modifier.fillMaxSize(),
