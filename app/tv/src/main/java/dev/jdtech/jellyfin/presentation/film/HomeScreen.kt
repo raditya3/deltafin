@@ -6,10 +6,16 @@ import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
+import androidx.compose.foundation.lazy.rememberLazyListState
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.SideEffect
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.focus.onFocusChanged
 import androidx.compose.ui.tooling.preview.Preview
 import androidx.hilt.lifecycle.viewmodel.compose.hiltViewModel
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
@@ -69,8 +75,23 @@ fun HomeScreen(
 private fun HomeScreenLayout(state: HomeState, onAction: (HomeAction) -> Unit) {
     val itemsPadding = PaddingValues(horizontal = MaterialTheme.spacings.large)
 
+    val listState = rememberLazyListState()
+    var hasFocus by remember { mutableStateOf(false) }
+    // Without this, a section that appears above the others later would be out of sight. What has
+    // the focus stays where it is.
+    SideEffect {
+        if (
+            !hasFocus &&
+                listState.firstVisibleItemIndex == 0 &&
+                listState.firstVisibleItemScrollOffset == 0
+        ) {
+            listState.requestScrollToItem(0)
+        }
+    }
+
     LazyColumn(
-        modifier = Modifier.fillMaxSize(),
+        modifier = Modifier.fillMaxSize().onFocusChanged { hasFocus = it.hasFocus },
+        state = listState,
         contentPadding =
             PaddingValues(
                 top = MaterialTheme.spacings.extraSmall,
